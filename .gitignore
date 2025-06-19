@@ -43,3 +43,9 @@
 # IDE Files
 .vscode
 .idea
+
+# Catkin Build Files
+.catkin_tools/
+build/
+devel/
+logs/
