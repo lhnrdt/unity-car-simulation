@@ -7,6 +7,7 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   std_msgs
   simulation
+  communication
 )
 
 
@@ -17,7 +18,7 @@ catkin_package(
 #  LIBRARIES dummy_controller
 #  CATKIN_DEPENDS mav_msgs roscpp std_msgs
 #  DEPENDS system_lib
-  CATKIN_DEPENDS simulation roscpp std_msgs
+  CATKIN_DEPENDS simulation roscpp std_msgs communication
 )
 
 

@@ -22,6 +22,7 @@ find_package(catkin REQUIRED COMPONENTS
 	image_transport
         cv_bridge
         message_generation
+        communication
 	)
 
 add_message_files(
@@ -35,6 +36,7 @@ generate_messages(
 
 catkin_package(CATKIN_DEPENDS
         message_runtime        
+        communication
 )
 
 include(ExternalProject)
