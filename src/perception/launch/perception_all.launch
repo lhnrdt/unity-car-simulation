@@ -1,0 +1,33 @@
+<launch>
+  <!-- Nodelet manager -->
+  <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
+
+  <!-- Depth image to PointCloud2 -->
+  <node pkg="nodelet" type="nodelet" name="depth_to_pcl"
+        args="load depth_image_proc/point_cloud_xyz nodelet_manager">
+    <remap from="image_rect"  to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
+    <remap from="camera_info" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info"/>
+    <remap from="points"      to="/perception/pcl/points"/>
+  </node>
+  
+  
+  <node pkg="perception" type="tf_publisher_node" name="tf_publisher_node" output="screen"/>
+  
+  
+ 
+ 
+ 
+ 
+ <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
+    <param name="use_semantic_camera" value="true"/>
+</node>
+ 
+ 
+  <!-- Octomap server node -->
+  <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
+    <param name="frame_id" value="world" />
+    <param name="resolution" value="0.2" />
+    <remap from="cloud_in" to="/perception/pcl/points" />
+  </node>
+</launch>
+

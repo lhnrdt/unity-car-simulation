@@ -1,0 +1,53 @@
+cmake_minimum_required(VERSION 3.0.2)
+project(perception)
+add_compile_options(-std=c++14)
+
+find_package(catkin REQUIRED COMPONENTS
+  OpenCV
+  roscpp
+  std_msgs
+  sensor_msgs
+  geometry_msgs
+  cv_bridge
+  image_transport
+  tf2
+  tf2_ros
+  nodelet
+  depth_image_proc
+  octomap_msgs
+)
+
+find_package(OpenCV REQUIRED)
+
+catkin_package(
+  CATKIN_DEPENDS 
+    roscpp 
+    std_msgs 
+    sensor_msgs 
+    geometry_msgs
+    cv_bridge
+    image_transport
+    tf2
+    tf2_ros
+    nodelet
+    depth_image_proc
+    octomap_msgs
+  DEPENDS 
+    OpenCV
+)
+
+include_directories(
+  include
+  ${catkin_INCLUDE_DIRS}
+  ${OpenCV_INCLUDE_DIRS}
+  ${cv_bridge_INCLUDE_DIRS}
+)
+
+# Build traffic light detector
+add_executable(traffic_light_detector src/traffic_light_detector.cpp)
+target_link_libraries(traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
+
+# Build tf publisher node
+add_executable(tf_publisher_node src/tf_publisher_node.cpp)
+target_link_libraries(tf_publisher_node ${catkin_LIBRARIES})
+
