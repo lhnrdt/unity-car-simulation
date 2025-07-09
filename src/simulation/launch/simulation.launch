@@ -6,4 +6,7 @@
       
       <!-- State Machine Node -->
       <include file="$(find state_machine)/launch/state_machine.launch" />
+      
+      <!-- Perception Node -->
+      <include file="$(find perception)/launch/perception_all.launch" />
 </launch>

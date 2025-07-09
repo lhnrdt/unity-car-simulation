@@ -3,7 +3,6 @@ project(perception)
 add_compile_options(-std=c++14)
 
 find_package(catkin REQUIRED COMPONENTS
-  OpenCV
   roscpp
   std_msgs
   sensor_msgs

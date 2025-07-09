@@ -1,5 +1,7 @@
 i think these are the needed libs for my code, please tell me if something is missing
 
+# OpenCV
+sudo apt-get install libopencv-dev python3-opencv
 
 # TF packages
 sudo apt install ros-noetic-tf2
