@@ -4,7 +4,7 @@
   Launch file to start the move_base node with required parameters
   for a car-like robot using a depth camera and INS.
 
-  Author: Your Name
+  Author: Jonas Werner
   Style: Google ROS Style Guide
 -->
 
