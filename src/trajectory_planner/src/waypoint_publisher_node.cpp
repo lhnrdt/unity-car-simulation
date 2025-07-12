@@ -1,56 +1,48 @@
+#include <XmlRpcValue.h>
 #include <geometry_msgs/PoseStamped.h>
 #include <nav_msgs/Path.h>
 #include <ros/ros.h>
 #include <tf/tf.h>
 
-/**
- * @brief Creates a series of waypoints for a trajectory planner.
- * 
- * This function generates a vector of PoseStamped messages representing waypoints
- * in a predefined path. The waypoints are defined by their coordinates and orientations.
- * 
- * @return std::vector<geometry_msgs::PoseStamped> A vector containing the waypoints.
- */
-
-std::vector<geometry_msgs::PoseStamped> createWaypoints() {
+std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(ros::NodeHandle& nh) {
   std::vector<geometry_msgs::PoseStamped> waypoints;
+  XmlRpc::XmlRpcValue raw;
 
-  geometry_msgs::PoseStamped wp;
-  wp.header.frame_id = "map";
+  if (!nh.getParam("waypoints", raw)) {
+    ROS_ERROR("Failed to get 'waypoints' parameter.");
+    return waypoints;
+  }
 
-  std::vector<std::pair<double, double>> coords = {
-      {-62.8, -12.3},  // start
-      {-62.8, 52.5},   // up left
-      {122.4, 52.5},   // up mid-right 
-      {122.4, 3.4},    // down mid-right
-      {229.3, 3.4},    // down right
-      {229.3, 52.5},   // up right
-      {46.0, 52.5},    // up mid-left
-      {46.0, 3.4},     // down mid-left
-      {-62.8, 3.4},    // down left
-      {-62.8, -12.3}   // end
-  };
+  if (raw.getType() != XmlRpc::XmlRpcValue::TypeArray) {
+    ROS_ERROR("Parameter 'waypoints' is not a list.");
+    return waypoints;
+  }
 
-// Iterate through each coordinate pair to create waypoints
-for (size_t i = 0; i < coords.size(); ++i) {
-    // Set the waypoint position
-    wp.pose.position.x = coords[i].first;
-    wp.pose.position.y = coords[i].second;
-    wp.pose.position.z = 0.0;
+  for (int i = 0; i < raw.size(); ++i) {
+    if (raw[i].getType() != XmlRpc::XmlRpcValue::TypeArray || raw[i].size() < 2) {
+      ROS_WARN("Skipping invalid waypoint at index %d", i);
+      continue;
+    }
 
-    // Calculate the yaw angle to face the next waypoint (except for the last one)
-    double yaw = (i < coords.size() - 1)
-                                     ? atan2(coords[i + 1].second - coords[i].second, coords[i + 1].first - coords[i].first)
-                                     : 0.0;
-    // Set the orientation using the calculated yaw
-    wp.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
+    double x = static_cast<double>(raw[i][0]);
+    double y = static_cast<double>(raw[i][1]);
+    double yaw = 0.0;
 
-    // Set the timestamp for the waypoint
-    wp.header.stamp = ros::Time::now();
+    if (i < raw.size() - 1 && raw[i + 1].getType() == XmlRpc::XmlRpcValue::TypeArray && raw[i + 1].size() >= 2) {
+      double next_x = static_cast<double>(raw[i + 1][0]);
+      double next_y = static_cast<double>(raw[i + 1][1]);
+      yaw = std::atan2(next_y - y, next_x - x);
+    }
 
-    // Add the waypoint to the vector
-    waypoints.push_back(wp);
-}
+    geometry_msgs::PoseStamped pose;
+    pose.header.frame_id = "map";
+    pose.header.stamp = ros::Time::now();
+    pose.pose.position.x = x;
+    pose.pose.position.y = y;
+    pose.pose.position.z = 0.0;
+    pose.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
+    waypoints.push_back(pose);
+  }
 
   return waypoints;
 }
@@ -67,9 +59,11 @@ int main(int argc, char** argv) {
     nav_msgs::Path path;
     path.header.frame_id = "world";
     path.header.stamp = ros::Time::now();
-    for (const auto& wp : createWaypoints()) {
+
+    for (const auto& wp : loadWaypointsFromParam(nh)) {
       path.poses.push_back(wp);
     }
+
     path_pub.publish(path);
     ros::spinOnce();
     rate.sleep();

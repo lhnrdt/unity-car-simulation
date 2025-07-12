@@ -1,0 +1,4 @@
+<launch>
+    <rosparam file="$(find trajectory_planner)/config/waypoints.yaml" command="load"/>
+    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
+</launch>   
