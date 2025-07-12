@@ -9,6 +9,7 @@ Panels:
         - /Depth Camera2
         - /Local Costmap1
         - /Global Path1
+        - /Local Path1
         - /Footprint1
         - /PointCloud21
       Splitter Ratio: 0.5403376817703247
@@ -333,13 +334,13 @@ Visualization Manager:
     - Alpha: 1
       Buffer Length: 1
       Class: rviz/Path
-      Color: 239; 41; 41
+      Color: 255; 0; 217
       Enabled: true
       Head Diameter: 0.30000001192092896
       Head Length: 0.20000000298023224
       Length: 0.30000001192092896
       Line Style: Billboards
-      Line Width: 1
+      Line Width: 0.10000000149011612
       Name: Local Path
       Offset:
         X: 0
@@ -454,7 +455,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 42.6175537109375
+      Distance: 30.103866577148438
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -462,17 +463,17 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: 0
-        Y: 0
-        Z: 0
+        X: 1.4302037954330444
+        Y: 7.980088710784912
+        Z: -4.287176609039307
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.0597970485687256
+      Pitch: 1.3197968006134033
       Target Frame: OurCar/Center
-      Yaw: 3.900416135787964
+      Yaw: 4.495419979095459
     Saved:
       - Class: rviz/Orbit
         Distance: 24.759632110595703

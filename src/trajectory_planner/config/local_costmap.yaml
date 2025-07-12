@@ -12,9 +12,17 @@ local_costmap:
 
   origin_y: 40.0
 
+  # Vehicle: length 4.4m, width 2.0m, front axis 1.28m from center, back axis 1.35m from center
+  footprint: [[-1.35, -1.0], [-1.35, 1.0], [1.28, 1.0], [1.28, -1.0]]
+
   plugins:
+#    - { name: static_layer, type: "costmap_2d::StaticLayer" }
     - { name: obstacle_layer, type: "costmap_2d::ObstacleLayer" }
     - { name: inflation_layer, type: "costmap_2d::InflationLayer" }
+
+  static_layer:
+    map_topic: /projected_map
+    subscribe_to_updates: true
 
   obstacle_layer:
     observation_sources: point_cloud
@@ -23,9 +31,9 @@ local_costmap:
       topic: /octomap_point_cloud_centers
       marking: true
       clearing: true
-      min_obstacle_height: 0.1
-      max_obstacle_height: 2.0
       sensor_frame: OurCar/Sensors/DepthCamera
+      min_obstacle_height: 0.0
+      max_obstacle_height: 2.0
 
   inflation_layer:
-    inflation_radius: 0.6
+    inflation_radius: 10.0

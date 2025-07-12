@@ -29,7 +29,7 @@ TebLocalPlannerROS:
   free_goal_vel: false
 
   # Obstacles
-  min_obstacle_dist: 0.4
+  min_obstacle_dist: 0.5
   inflation_dist: 0.6
   include_costmap_obstacles: true
   costmap_obstacles_behind_robot_dist: 1.0

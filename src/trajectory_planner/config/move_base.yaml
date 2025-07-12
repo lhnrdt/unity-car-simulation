@@ -1,2 +1,2 @@
-base_global_planner: navfn/NavfnROS
+#base_global_planner: navfn/NavfnROS
 base_local_planner: teb_local_planner/TebLocalPlannerROS

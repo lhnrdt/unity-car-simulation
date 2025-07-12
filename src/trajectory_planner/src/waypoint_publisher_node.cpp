@@ -55,12 +55,18 @@ int main(int argc, char** argv) {
 
   ros::Rate rate(1);  // Publish once per second
 
+  size_t current_waypoint = 0;
+  std::vector<geometry_msgs::PoseStamped> waypoints = loadWaypointsFromParam(nh);
+
   while (ros::ok()) {
     nav_msgs::Path path;
     path.header.frame_id = "world";
     path.header.stamp = ros::Time::now();
 
-    for (const auto& wp : loadWaypointsFromParam(nh)) {
+    // Only publish the next waypoint as the path
+    if (!waypoints.empty() && current_waypoint < waypoints.size()) {
+      geometry_msgs::PoseStamped wp = waypoints[current_waypoint];
+      wp.header.stamp = ros::Time::now();
       path.poses.push_back(wp);
     }
 
