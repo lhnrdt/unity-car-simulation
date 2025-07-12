@@ -1,0 +1,21 @@
+H1: 52.5
+H2: 3.4
+V1: -62.8
+V2: 46.0
+V3: 122.4
+V4: 229.3
+
+Rad1: 23
+
+
+pt id	x	y	z
+0	-62.8	-12.3	0.8	start
+1	-62.8	 52.5	0.8	up left
+2	122.4	 52.5	0.8	up mid-right
+3	122.4	  3.4	0.8	down mid-right
+4	229.3	  3.4	0.8	down right
+5	229.3	 52.5	0.8	up right
+6	 46.0	 52.5	0.8	up mid-left
+7	 46.0	  3.4	0.8	down mid-left
+8	-62.8	  3.4	0.8	down left
+9	-62.8	-12.3	0.8	end	

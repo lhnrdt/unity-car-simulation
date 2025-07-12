@@ -13,7 +13,19 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   std_msgs
   tf
+  move_base
+  costmap_2d
+  base_local_planner
+  navfn
+  sensor_msgs
+  image_geometry
+  cv_bridge
+  pcl_ros
+  pcl_conversions
 )
+
+find_package(OpenCV REQUIRED)
+find_package(PCL REQUIRED)
 
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -109,6 +121,7 @@ catkin_package(
 #  LIBRARIES planner
 #  CATKIN_DEPENDS geometry_msgs nav_msgs roscpp std_msgs tf
 #  DEPENDS system_lib
+  CATKIN_DEPENDS geometry_msgs nav_msgs roscpp std_msgs tf move_base costmap_2d base_local_planner navfn
 )
 
 ###########
@@ -137,6 +150,8 @@ include_directories(
 ## The recommended prefix ensures that target names across packages don't collide
 # add_executable(${PROJECT_NAME}_node src/planner_node.cpp)
 add_executable(odometry_publisher src/odometry_publisher.cpp)
+add_executable(depth_to_pointcloud_node src/depth_to_pointcloud_node.cpp)
+add_executable(path_follower_node src/path_follower_node.cpp)
 
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the
@@ -148,12 +163,16 @@ add_executable(odometry_publisher src/odometry_publisher.cpp)
 ## same as for the library above
 # add_dependencies(${PROJECT_NAME}_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 add_dependencies(odometry_publisher ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_dependencies(depth_to_pointcloud_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_dependencies(path_follower_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 ## Specify libraries to link a library or executable target against
 # target_link_libraries(${PROJECT_NAME}_node
 #   ${catkin_LIBRARIES}
 # )
 
 target_link_libraries(odometry_publisher ${catkin_LIBRARIES})
+target_link_libraries(depth_to_pointcloud_node ${catkin_LIBRARIES} ${OpenCV_LIBS} ${PCL_LIBRARIES})
+target_link_libraries(path_follower_node ${catkin_LIBRARIES})
 
 #############
 ## Install ##

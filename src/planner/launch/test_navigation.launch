@@ -1,0 +1,24 @@
+<!--
+  test_navigation.launch
+
+  Launch file to test autonomous navigation with move_base and path following.
+
+  Author: Your Name
+  Style: Google ROS Style Guide
+-->
+
+<launch>
+  <!-- Launch move_base with all required components -->
+  <include file="$(find planner)/launch/move_base.launch" />
+
+  <!-- Optional: Start the path follower node -->
+  <!-- Uncomment the line below to automatically start path following -->
+  <!-- <node pkg="planner" type="path_follower_node" name="path_follower_node" output="screen" />
+
+  <!-- Optional: Start RViz for visualization -->
+  <!-- Uncomment the lines below to start RViz with navigation view -->
+  <!--
+  <node pkg="rviz" type="rviz" name="rviz" args="-d $(find planner)/rviz/navigation.rviz" />
+  -->
+
+</launch> 

@@ -1,0 +1,46 @@
+# dwb_local_planner.yaml
+#
+# Local planner configuration for a car-like robot using the DWB planner.
+
+DWBLocalPlanner:
+  # Minimum and maximum forward linear velocity (meters per second).
+  min_vel_x: 0.0
+  max_vel_x: 1.5
+
+  # Minimum and maximum rotational velocity (radians per second).
+  min_vel_theta: -1.0
+  max_vel_theta: 1.0
+
+  # Maximum linear acceleration (meters per second squared).
+  acc_lim_x: 0.5
+
+  # Maximum angular acceleration (radians per second squared).
+  acc_lim_theta: 1.0
+
+  # Position and orientation tolerances for reaching goals.
+  xy_goal_tolerance: 0.2
+  yaw_goal_tolerance: 0.1
+
+  # Time duration (seconds) to simulate trajectories.
+  sim_time: 1.7
+
+  # Enable Dynamic Window Approach for velocity sampling.
+  use_dwa: true
+
+  # Minimum turning radius (meters) based on vehicle kinematics.
+  min_turning_radius: 2.0
+
+  # No lateral velocity; non-holonomic constraints for car-like robot.
+  max_vel_y: 0.0
+
+  # Flag indicating this robot is not holonomic.
+  holonomic_robot: false
+
+  # Path following and obstacle avoidance tuning parameters.
+  path_distance_bias: 32.0
+  goal_distance_bias: 24.0
+  occdist_scale: 0.01
+
+  # Distance ahead on the path used for planning.
+  forward_point_distance: 0.325
+

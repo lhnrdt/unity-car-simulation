@@ -1,0 +1,44 @@
+# global_costmap.yaml
+#
+# Parameters for the global costmap representing the overall map.
+
+# The coordinate frame of the global costmap.
+global_frame: map
+
+# Robot's base frame.
+robot_base_frame: base_link
+
+# Frequency (Hz) at which the costmap is updated.
+update_frequency: 1.0
+
+# Frequency (Hz) at which the costmap is published.
+publish_frequency: 0.5
+
+# Use a static map loaded from a map server.
+static_map: true
+
+# The global costmap does not use a rolling window.
+rolling_window: false
+
+# Width of the costmap in meters.
+width: 50.0
+
+# Height of the costmap in meters.
+height: 50.0
+
+# Resolution of the costmap in meters per cell.
+resolution: 0.1
+
+obstacle_layer:
+  observation_sources: depth_camera_point_cloud
+  depth_camera_point_cloud:
+    sensor_frame: depth_camera_link
+    data_type: PointCloud2
+    marking: true
+    clearing: true
+    obstacle_range: 2.5
+    raytrace_range: 3.0
+
+inflation_layer:
+  inflation_radius: 0.6
+
