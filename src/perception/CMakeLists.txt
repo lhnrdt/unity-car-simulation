@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(perception)
 add_compile_options(-std=c++14)
-
+set(OpenCV_DIR "/usr/lib/x86_64-linux-gnu/cmake/opencv4")
 find_package(catkin REQUIRED COMPONENTS
+  OpenCV 
   roscpp
   std_msgs
   sensor_msgs
@@ -32,7 +33,7 @@ catkin_package(
     depth_image_proc
     octomap_msgs
   DEPENDS 
-    OpenCV
+    OpenCV 
 )
 
 include_directories(
@@ -46,7 +47,15 @@ include_directories(
 add_executable(traffic_light_detector src/traffic_light_detector.cpp)
 target_link_libraries(traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 
+# Build traffic light detector (debugging version)
+add_executable(traffic_light_detector_debug src/traffic_light_detector\ \(debugging\).cpp)
+target_link_libraries(traffic_light_detector_debug ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
+
 # Build tf publisher node
 add_executable(tf_publisher_node src/tf_publisher_node.cpp)
 target_link_libraries(tf_publisher_node ${catkin_LIBRARIES})
+
+# Build car detection node
+add_executable(car_detection src/car_detection.cpp)
+target_link_libraries(car_detection ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 

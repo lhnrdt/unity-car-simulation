@@ -14,7 +14,7 @@ private:
     ros::NodeHandle nh_;
     image_transport::ImageTransport it_;
     image_transport::Subscriber rgb_sub_, semantic_sub_, depth_sub_;
-    ros::Publisher state_pub_, detected_pub_, debug_image_pub_, debug_mask_pub_, debug_roi_pub_, debug_search_pub_, debug_depth_pub_;
+    ros::Publisher state_pub_, detected_pub_, debug_image_pub_, debug_mask_pub_, debug_search_pub_, debug_depth_pub_;
 
     bool use_semantic_camera_, debug_mode_;
     cv::Mat current_rgb_image_, current_semantic_image_ , current_depth_image_;
@@ -47,7 +47,6 @@ public:
         if (debug_mode_) {
             debug_image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/traffic_light/debug_image", 1);
             debug_mask_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/traffic_light/debug_mask", 1);
-            debug_roi_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/traffic_light/debug_roi", 1);
             debug_search_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/traffic_light/debug_search_region", 1);
             debug_depth_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/traffic_light/debug_depth", 1);
         }
@@ -324,45 +323,7 @@ void publishDebugImage(const cv::Mat& image)
 }
 
 
-    void publishDebugROI(const cv::Mat& roi, const std::string& label)
-    {
-        try {
-            // Create a larger image to show the ROI with context
-            cv::Mat debug_roi = cv::Mat::zeros(200, 200, CV_8UC3);
-            
-            // Resize ROI to fit in debug image while maintaining aspect ratio
-            cv::Size roi_size = roi.size();
-            float scale = std::min(150.0f / roi_size.width, 150.0f / roi_size.height);
-            cv::Size scaled_size(roi_size.width * scale, roi_size.height * scale);
-            
-            cv::Mat scaled_roi;
-            cv::resize(roi, scaled_roi, scaled_size, 0, 0, cv::INTER_NEAREST);
-            
-            // Center the scaled ROI in the debug image
-            int x_offset = (debug_roi.cols - scaled_roi.cols) / 2;
-            int y_offset = (debug_roi.rows - scaled_roi.rows) / 2;
-            
-            scaled_roi.copyTo(debug_roi(cv::Rect(x_offset, y_offset, scaled_roi.cols, scaled_roi.rows)));
-            
-            // Add label
-            cv::putText(debug_roi, label, cv::Point(5, 15), 
-                       cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 255, 255), 1);
-            
-            // Add size info
-            std::string size_info = "Size: " + std::to_string(roi.cols) + "x" + std::to_string(roi.rows);
-            cv::putText(debug_roi, size_info, cv::Point(5, 190), 
-                       cv::FONT_HERSHEY_SIMPLEX, 0.4, cv::Scalar(255, 255, 255), 1);
 
-            cv_bridge::CvImage roi_msg;
-            roi_msg.header.stamp = ros::Time::now();
-            roi_msg.header.frame_id = "camera_frame";
-            roi_msg.encoding = sensor_msgs::image_encodings::BGR8;
-            roi_msg.image = debug_roi;
-            debug_roi_pub_.publish(roi_msg.toImageMsg());
-        } catch (cv_bridge::Exception& e) {
-            ROS_WARN("Failed to publish debug ROI: %s", e.what());
-        }
-    }
 
     void publishDebugSearchRegion(const cv::Mat& search_roi)
     {

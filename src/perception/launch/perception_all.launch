@@ -1,5 +1,6 @@
 <launch>
   <!-- Nodelet manager -->
+   <!-- Nodelet manager -->
   <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
 
   <!-- Depth image to PointCloud2 -->
@@ -11,6 +12,7 @@
   </node>
   
   
+  
   <node pkg="perception" type="tf_publisher_node" name="tf_publisher_node" output="screen"/>
   
   
@@ -18,16 +20,35 @@
  
  
  
+ <!-- Normal traffic light detector -->
  <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
     <param name="use_semantic_camera" value="true"/>
+    <param name="pixel_threshold" value="10"/>
+    <param name="area_change_threshold" value="0.5"/>
+</node>
+
+ <!-- Traffic light detector (debugging version) - commented out -->
+ <!--
+ <node pkg="perception" type="traffic_light_detector_debug" name="traffic_light_detector_debug" output="screen">
+    <param name="use_semantic_camera" value="true"/>
+    <param name="debug_mode" value="true"/>
+    <param name="pixel_threshold" value="10"/>
+</node>
+ -->
+
+ <!-- Car detection node -->
+ <node pkg="perception" type="car_detection" name="car_detection" output="screen">
+    <param name="use_semantic_camera" value="true"/>
+    <param name="pixel_threshold" value="10"/>
+    <param name="area_change_threshold" value="0.5"/>
 </node>
  
  
   <!-- Octomap server node -->
   <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
-    <param name="frame_id" value="world" />
-    <param name="resolution" value="0.2" />
-    <remap from="cloud_in" to="/perception/pcl/points" />
-  </node>
+  <param name="frame_id" value="world" />
+  <param name="resolution" value="0.2" />
+  <remap from="cloud_in" to="/perception/pcl/points" />
+</node>
 </launch>
 
