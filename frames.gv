@@ -1,17 +1,14 @@
 digraph G {
-"odom" -> "OurCar/INS"[label="Broadcaster: /odometry_publisher\nAverage rate: 100.294 Hz\nMost recent transform: 1752175321.093 ( 0.002 sec old)\nBuffer length: 4.985 sec\n"];
-"OurCar/INS" -> "OurCar/Center"[label="Broadcaster: /tf_nominal_center\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752175321.095 sec old)\nBuffer length: 0.000 sec\n"];
-"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/DepthCamera"[label="Broadcaster: /tf_depth_camera\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752175321.095 sec old)\nBuffer length: 0.000 sec\n"];
-"OurCar/Center" -> "OurCar/Sensors/SensorBase"[label="Broadcaster: /tf_sensors\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752175321.095 sec old)\nBuffer length: 0.000 sec\n"];
-"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/RGBCameraLeft"[label="Broadcaster: /tf_RGB_camera_left\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752175321.095 sec old)\nBuffer length: 0.000 sec\n"];
-"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/RGBCameraRight"[label="Broadcaster: /tf_RGB_camera_right\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752175321.095 sec old)\nBuffer length: 0.000 sec\n"];
-"OurCar/Sensors/SensorBase" -> "OOurCar/Sensors/SegCamera"[label="Broadcaster: /tf_segmentation_camera\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752175321.095 sec old)\nBuffer length: 0.000 sec\n"];
+"OurCar/INS" -> "OurCar/Center"[label="Broadcaster: /tf_publisher_node\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752329158.477 sec old)\nBuffer length: 0.000 sec\n"];
+"world" -> "OurCar/INS"[label="Broadcaster: /Unity_ROS_message_Rx\nAverage rate: 46.749 Hz\nMost recent transform: 1752329158.455 ( 0.022 sec old)\nBuffer length: 4.963 sec\n"];
+"OurCar/Center" -> "OurCar/Sensors/SensorBase"[label="Broadcaster: /tf_publisher_node\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752329158.477 sec old)\nBuffer length: 0.000 sec\n"];
+"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/SegCamera"[label="Broadcaster: /tf_segmentation_camera\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752329158.477 sec old)\nBuffer length: 0.000 sec\n"];
+"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/DepthCamera"[label="Broadcaster: /tf_publisher_node\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752329158.477 sec old)\nBuffer length: 0.000 sec\n"];
+"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/RGBCameraRight"[label="Broadcaster: /tf_publisher_node\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752329158.477 sec old)\nBuffer length: 0.000 sec\n"];
+"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/RGBCameraLeft"[label="Broadcaster: /tf_publisher_node\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752329158.477 sec old)\nBuffer length: 0.000 sec\n"];
+"OurCar/Sensors/SensorBase" -> "OurCar/Sensors/SegCamera"[label="Broadcaster: /tf_publisher_node\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1752329158.477 sec old)\nBuffer length: 0.000 sec\n"];
 edge [style=invis];
  subgraph cluster_legend { style=bold; color=black; label ="view_frames Result";
-"Recorded at time: 1752175321.095"[ shape=plaintext ] ;
+"Recorded at time: 1752329158.477"[ shape=plaintext ] ;
  }->"world";
-edge [style=invis];
- subgraph cluster_legend { style=bold; color=black; label ="view_frames Result";
-"Recorded at time: 1752175321.095"[ shape=plaintext ] ;
- }->"odom";
 }

@@ -137,6 +137,9 @@ include_directories(
 # Add waypoint_publisher_node executable
 add_executable(waypoint_publisher_node src/waypoint_publisher_node.cpp)
 
+# Add odometry_emulator_node executable
+add_executable(odometry_emulator_node src/odometry_emulator_node.cpp)
+
 
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the
@@ -147,8 +150,14 @@ add_executable(waypoint_publisher_node src/waypoint_publisher_node.cpp)
 
 add_dependencies(waypoint_publisher_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
+add_dependencies(odometry_emulator_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
 
 target_link_libraries(waypoint_publisher_node
+  ${catkin_LIBRARIES}
+)
+
+target_link_libraries(odometry_emulator_node
   ${catkin_LIBRARIES}
 )
 
