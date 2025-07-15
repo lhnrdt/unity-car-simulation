@@ -59,3 +59,7 @@ target_link_libraries(tf_publisher_node ${catkin_LIBRARIES})
 add_executable(car_detection src/car_detection.cpp)
 target_link_libraries(car_detection ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 
+add_executable(extend_map src/extend_map.cpp)
+target_link_libraries(extend_map ${catkin_LIBRARIES})
+add_dependencies(extend_map ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+

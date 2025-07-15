@@ -6,6 +6,7 @@
 #include <std_msgs/Bool.h>
 #include <std_msgs/Float64.h>
 #include <geometry_msgs/Point.h>
+#include <geometry_msgs/PolygonStamped.h>
 #include <opencv2/opencv.hpp>
 #include <iomanip>
 #include <sstream>
@@ -16,6 +17,8 @@ private:
     image_transport::ImageTransport it_;
     image_transport::Subscriber rgb_sub_, semantic_sub_, depth_sub_;
     ros::Publisher detected_pub_, distance_pub_, new_car_pub_, debug_image_pub_; //debug_mask_pub_  debug_depth_pub_
+    ros::Publisher bbox_pub_, masked_depth_pub_;
+    ros::Publisher masked_depth_car_pub_;
 
     bool use_semantic_camera_;
     cv::Mat current_rgb_image_, current_semantic_image_ , current_depth_image_;
@@ -45,6 +48,9 @@ public:
         distance_pub_ = nh_.advertise<std_msgs::Float64>("/perception/carDetection/distance", 1);
         new_car_pub_ = nh_.advertise<std_msgs::Bool>("/perception/carDetection/newCar", 1);
         debug_image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/image", 1);
+        bbox_pub_ = nh_.advertise<geometry_msgs::PolygonStamped>("/perception/carDetection/bbox", 1);
+        masked_depth_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/depth_masked", 1);
+        masked_depth_car_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/masked_depth_car", 1);
         // debug_mask_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/mask", 1); // commented out
         // debug_depth_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/car/debug_depth", 1); // commented out
 
@@ -73,11 +79,34 @@ public:
     }
     void depthCallback(const sensor_msgs::ImageConstPtr& msg) {
         try {
-            current_depth_image_ = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::TYPE_32FC1)->image;
+            // Republish the depth image as-is, in 16UC1, but mask out car region if available
+            current_depth_image_ = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::TYPE_16UC1)->image;
             depth_received_ = true;
-            
+            cv::Mat masked_depth = current_depth_image_.clone();
+            if (has_detected_region_) {
+                maskOutRect16U(masked_depth, last_detected_region_);
+            }
+            sensor_msgs::ImagePtr passthrough_depth_msg = cv_bridge::CvImage(msg->header, sensor_msgs::image_encodings::TYPE_16UC1, masked_depth).toImageMsg();
+            masked_depth_pub_.publish(passthrough_depth_msg);
+
+            // Publish car-only masked depth image
+            if (has_detected_region_) {
+                cv::Mat car_only = cv::Mat::zeros(current_depth_image_.size(), current_depth_image_.type());
+                current_depth_image_(last_detected_region_).copyTo(car_only(last_detected_region_));
+                sensor_msgs::ImagePtr car_only_msg = cv_bridge::CvImage(msg->header, sensor_msgs::image_encodings::TYPE_16UC1, car_only).toImageMsg();
+                masked_depth_car_pub_.publish(car_only_msg);
+            }
         } catch (cv_bridge::Exception& e) {
             ROS_ERROR("cv_bridge depth exception: %s", e.what());
+        }
+    }
+
+    // Add a new function for masking 16UC1 images
+    void maskOutRect16U(cv::Mat& depth_img, const cv::Rect& rect) {
+        for (int y = rect.y; y < rect.y + rect.height && y < depth_img.rows; ++y) {
+            for (int x = rect.x; x < rect.x + rect.width && x < depth_img.cols; ++x) {
+                depth_img.at<uint16_t>(y, x) = 0;
+            }
         }
     }
 
@@ -144,6 +173,10 @@ public:
         last_detected_region_ = search_region;
         has_detected_region_ = true;
         previous_detection_area_ = current_detection_area;
+
+        // Publish bounding box as PolygonStamped
+        geometry_msgs::PolygonStamped bbox_msg = rectToPolygonStamped(search_region, "camera_frame");
+        bbox_pub_.publish(bbox_msg);
 
         // Calculate distance to car
         float car_distance = -1.0;
@@ -350,6 +383,31 @@ void publishDebugImage(const cv::Mat& image)
     //         ROS_WARN("Exception in publishDebugDepthImage: %s", e.what());
     //     }
     // }
+
+    geometry_msgs::PolygonStamped rectToPolygonStamped(const cv::Rect& rect, const std::string& /*frame_id*/) {
+        geometry_msgs::PolygonStamped poly;
+        poly.header.stamp = ros::Time::now();
+        poly.header.frame_id = "OurCar/Sensors/DepthCamera";
+        geometry_msgs::Point32 p1, p2, p3, p4;
+        p1.x = rect.x;             p1.y = rect.y;             p1.z = 0;
+        p2.x = rect.x + rect.width; p2.y = rect.y;             p2.z = 0;
+        p3.x = rect.x + rect.width; p3.y = rect.y + rect.height; p3.z = 0;
+        p4.x = rect.x;             p4.y = rect.y + rect.height; p4.z = 0;
+        poly.polygon.points.push_back(p1);
+        poly.polygon.points.push_back(p2);
+        poly.polygon.points.push_back(p3);
+        poly.polygon.points.push_back(p4);
+        return poly;
+    }
+
+    void maskOutRect(cv::Mat& depth_img, const cv::Rect& rect) {
+        // Set depth to 0 (or NaN) in the bounding box region
+        for (int y = rect.y; y < rect.y + rect.height && y < depth_img.rows; ++y) {
+            for (int x = rect.x; x < rect.x + rect.width && x < depth_img.cols; ++x) {
+                depth_img.at<float>(y, x) = 0.0f; // or NAN if you prefer
+            }
+        }
+    }
 };
 int main(int argc, char** argv)
 {
