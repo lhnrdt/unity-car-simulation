@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(dummy_controller)
-add_compile_options(-std=c++11)
+add_compile_options(-std=c++17)
 
 
 find_package(catkin REQUIRED COMPONENTS
@@ -8,6 +8,12 @@ find_package(catkin REQUIRED COMPONENTS
   std_msgs
   simulation
   communication
+  //roscpp
+  //std_msgs
+  nav_msgs
+  geometry_msgs
+  angles
+  
 )
 
 
@@ -27,7 +33,12 @@ include_directories(
   ${catkin_INCLUDE_DIRS}
 )
 
+add_compile_options(-std=c++17)
 
 add_executable(dummy_controller_node src/dummy_controller_node.cpp)
+add_executable(nav_goal_car_controller src/nav_goal_car_controller.cpp)
+add_executable(nav_goal_to_velocity src/nav_goal_to_velocity.cpp)
+target_link_libraries(nav_goal_to_velocity ${catkin_LIBRARIES})
 target_link_libraries(dummy_controller_node ${catkin_LIBRARIES})
+target_link_libraries(nav_goal_car_controller ${catkin_LIBRARIES})
 
