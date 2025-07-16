@@ -15,7 +15,7 @@ private:
     ros::NodeHandle nh_;
     image_transport::ImageTransport it_;
     image_transport::Subscriber rgb_sub_, semantic_sub_, depth_sub_;
-    ros::Publisher state_pub_, detected_pub_, distance_pub_, image_pub_;
+    ros::Publisher state_pub_, detected_pub_, distance_pub_, new_traffic_light_pub_, image_pub_;
 
     bool use_semantic_camera_;
     cv::Mat current_rgb_image_, current_semantic_image_ , current_depth_image_;
@@ -24,6 +24,11 @@ private:
     bool has_detected_region_ = false;
     int pixel_threshold_;
     float last_traffic_light_distance_ = -1.0;
+    
+    // New traffic light detection variables
+    int previous_detection_area_ = 0;
+    bool new_traffic_light_detected_ = false;
+    float area_change_threshold_;
 
     struct TrafficLightState {
         int state; // 0=red, 1=yellow, 2=green, 3=unknown
@@ -35,6 +40,7 @@ public:
     TrafficLightDetector() : nh_("~"), it_(nh_) {
         nh_.param("use_semantic_camera", use_semantic_camera_, true);
         nh_.param("pixel_threshold", pixel_threshold_, 10);
+        nh_.param("area_change_threshold", area_change_threshold_, 0.5f); // 50% area change threshold
 
         semantic_sub_ = it_.subscribe("/Unity_ROS_message_Rx/OurCar/Sensors/SemanticCamera/image_raw", 1, &TrafficLightDetector::semanticCallback, this);
         rgb_sub_ = it_.subscribe("/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraLeft/image_raw", 1, &TrafficLightDetector::rgbCallback, this);
@@ -43,6 +49,7 @@ public:
         state_pub_ = nh_.advertise<std_msgs::String>("/traffic_light/state", 1);
         detected_pub_ = nh_.advertise<std_msgs::Bool>("/traffic_light/detected", 1);
         distance_pub_ = nh_.advertise<std_msgs::Float64>("/traffic_light/distance", 1);
+        new_traffic_light_pub_ = nh_.advertise<std_msgs::Bool>("/traffic_light/newTrafficLight", 1);
         image_pub_ = nh_.advertise<sensor_msgs::Image>("/traffic_light/image", 1);
 
         current_state_.state = 3;
@@ -131,8 +138,23 @@ public:
         detected_msg.data = true;
         detected_pub_.publish(detected_msg);
 
+        // Calculate current detection area
+        int current_detection_area = search_region.width * search_region.height;
+        
+        // Check for new traffic light detection based on area change
+        new_traffic_light_detected_ = false;
+        if (has_detected_region_ && previous_detection_area_ > 0) {
+            float area_change_ratio = std::abs(current_detection_area - previous_detection_area_) / 
+                                    static_cast<float>(previous_detection_area_);
+            
+            if (area_change_ratio > area_change_threshold_) {
+                new_traffic_light_detected_ = true;
+            }
+        }
+        
         last_detected_region_ = search_region;
         has_detected_region_ = true;
+        previous_detection_area_ = current_detection_area;
 
         // Calculate distance to traffic light
         float traffic_light_distance = -1.0;
@@ -161,6 +183,11 @@ public:
         std_msgs::Float64 distance_msg;
         distance_msg.data = last_traffic_light_distance_;
         distance_pub_.publish(distance_msg);
+        
+        // Publish new traffic light detection
+        std_msgs::Bool new_traffic_light_msg;
+        new_traffic_light_msg.data = new_traffic_light_detected_;
+        new_traffic_light_pub_.publish(new_traffic_light_msg);
         
         // Publish annotated image
         publishAnnotatedImage(current_rgb_image_);
@@ -256,6 +283,11 @@ void publishAnnotatedImage(const cv::Mat& image)
                 label += " (" + std::to_string(int(current_state_.confidence * 100)) + "%)";
             } else {
                 label = "UNKNOWN";
+            }
+            
+            // Add new traffic light indicator
+            if (new_traffic_light_detected_) {
+                label += " [NEW]";
             }
 
             // Append distance to label
