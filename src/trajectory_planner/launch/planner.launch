@@ -16,8 +16,10 @@
         <param name="angle_max" value="1.047"/>
         <param name="angle_increment" value="0.02"/>
         <param name="range_min" value="0.5"/>
-        <param name="range_max" value="20.0"/>
-        <remap from="cloud_in" to="/perception/pcl/points"/>
+        <param name="range_max" value="15.0"/>  <!-- Reduced from 20.0 for better performance -->
+        <param name="scan_time" value="0.1"/>  <!-- Added for performance -->
+        <param name="use_inf" value="false"/>  <!-- Disable infinity values for performance -->
+        <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>  //perception/pcl/points
         <remap from="scan" to="/slice_scan"/>
     </node>
 

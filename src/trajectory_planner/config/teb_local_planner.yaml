@@ -3,8 +3,6 @@ TebLocalPlannerROS:
   map_frame: world
   robot_base_frame: OurCar/INS
 
-
-
   # Trajectory
   teb_autosize: true
   dt_ref: 0.6
@@ -45,6 +43,10 @@ TebLocalPlannerROS:
   no_outer_iterations: 2
   optimization_activate: true
   optimization_verbose: false
+  # Additional performance parameters
+  max_iterations: 100  # Limit maximum iterations
+  max_iterations_inner: 50  # Limit inner iterations
+  enable_feedback: false  # Disable feedback for better performance
 
   # Visualization
   publish_feedback: true

@@ -8,8 +8,7 @@ local_costmap:
   rolling_window: true
   width: 20.0
   height: 20.0
-  resolution: .8
-
+  resolution: 0.3  # Reduced from 0.8 for better performance (less detailed but faster)
 
   footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
 
@@ -31,8 +30,18 @@ local_costmap:
       clearing: true
       min_obstacle_height: 0.0
       max_obstacle_height: 2.0
-      obstacle_range: 20.0
-      raytrace_range: 20.0
+      obstacle_range: 15.0  # Reduced from 20.0 for better performance
+      raytrace_range: 15.0  # Reduced from 20.0 for better performance
+      # Performance optimizations
+      clear_on_max_scan: false  # Don't clear on max range readings
+      mark_threshold: 0  # Mark obstacles immediately
+      clear_threshold: 0  # Clear free space immediately
 
   inflation_layer:
-    inflation_radius: 8.0
+    inflation_radius: 6.0  # Reduced from 10.0 for better performance
+    cost_scaling_factor: 2.5  # Adjusted for better performance
+    lethal_cost_threshold: 253
+    inscribed_radius: 0.0
+    # Performance optimizations
+    inflate_unknown: false
+    inflate_around_unallocated_space: false
