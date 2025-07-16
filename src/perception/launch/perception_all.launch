@@ -71,7 +71,11 @@
 
   <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
     <param name="frame_id" value="world" />
-    <param name="resolution" value="0.2" />
+    <param name="resolution" value="0.4" />  <!-- Increased from 0.2 for better performance -->
+    <!-- Performance optimizations -->
+    <param name="latch_multires_map" value="false" />  <!-- Disable for better performance -->
+    <param name="publish_free_space" value="false" />  <!-- Disable for better performance -->
+    <param name="base_scan_topic" value="/slice_scan" />  <!-- Use laser scan instead of point cloud -->
     <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
   </node>
 

@@ -12,6 +12,8 @@ sudo apt install ros-noetic-depth-image-proc
 # Octomap packages
 sudo apt install ros-noetic-octomap-msgs
 sudo apt install ros-noetic-octomap-server
+# missing
+sudo apt install ros-noetic-octomap-rviz-plugins
 
 
 
