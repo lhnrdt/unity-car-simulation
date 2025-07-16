@@ -77,7 +77,7 @@
     <!-- Octomap server node -->
     <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
         <param name="frame_id" value="world" />
-        <param name="resolution" value=".5" />
+        <param name="resolution" value=".3" />
         <!-- Publish 2D projection for costmap -->
         <param name="latch" value="false"/>
         <param name="publish_free_space" value="true"/>

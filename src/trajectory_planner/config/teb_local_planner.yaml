@@ -16,7 +16,7 @@ TebLocalPlannerROS:
   max_vel_theta: 2.0
   acc_lim_x: 1.5
   acc_lim_theta: 3.0
-  min_turning_radius: 12.0
+  min_turning_radius: 15.0
 
   # Car-like robot
   carlike: true
@@ -33,7 +33,7 @@ TebLocalPlannerROS:
   footprint_model:
     type: "polygon"
     vertices: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
-  inflation_dist: 1.0
+  inflation_dist: 3.0
   include_costmap_obstacles: true
   costmap_obstacles_behind_robot_dist: 1.0
   obstacle_poses_affected: 15
@@ -59,4 +59,4 @@ TebLocalPlannerROS:
   costmap_converter/CostmapToPolygonsDBSMCCH:
     cluster_max_distance: 1.8
     cluster_min_pts: 2
-    cluster_max_pts: 40
+    cluster_max_pts: 200
