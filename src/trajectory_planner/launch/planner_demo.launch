@@ -51,23 +51,7 @@
     </node>
 
 
-    <!-- Start Planning Module-->
-    <rosparam file="$(find trajectory_planner)/config/waypoints.yaml" command="load"/>
-    <rosparam file="$(find trajectory_planner)/config/teb_local_planner.yaml" command="load"/>
-    <rosparam file="$(find trajectory_planner)/config/local_costmap.yaml" command="load"/>
-    <rosparam file="$(find trajectory_planner)/config/move_base.yaml" command="load"/>
 
-    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
-    <node pkg="trajectory_planner" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
-
-    <node pkg="move_base" type="move_base" name="move_base" output="screen">
-        <param name="base_global_planner" value="navfn/NavfnROS" />
-        <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS" />
-        <rosparam file="$(find trajectory_planner)/config/teb_local_planner.yaml" command="load" />
-        <rosparam file="$(find trajectory_planner)/config/local_costmap.yaml" command="load" />
-        <rosparam file="$(find trajectory_planner)/config/global_costmap.yaml" command="load" />
-        <remap from="/move_base/teb_local_planner/global_plan" to="/global_plan"/>
-    </node>
 
     <!-- launch the visualization -->
     <node pkg="rviz" type="rviz" name="rviz" args="-d $(find trajectory_planner)/rviz/paths.rviz" />

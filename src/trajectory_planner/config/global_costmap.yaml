@@ -1,25 +1,21 @@
 global_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: 1.0
-  publish_frequency: 1.0
-  width: 1000.0
-  height: 500.0
+  update_frequency: .5
+  publish_frequency: .5
+  width: 500.0
+  height: 200.0
   resolution: 0.2
-  origin_x: -500.0   # X coordinate of the bottom-left corner
-  origin_y: -250.0   # Y coordinate of the bottom-left corner
+  origin_x: -150 # X coordinate of the bottom-left corner
+  origin_y: -75 # Y coordinate of the bottom-left corner
 
   plugins:
-    - { name: obstacle_layer, type: "costmap_2d::ObstacleLayer" }
+    - { name: static_layer, type: "costmap_2d::StaticLayer" }
     - { name: inflation_layer, type: "costmap_2d::InflationLayer" }
 
-  obstacle_layer:
-    observation_sources: octomap
-    octomap:
-      topic: /octomap_point_cloud_centers
-      data_type: PointCloud2
-      marking: true
-      clearing: true
+  static_layer:
+    map_topic: /projected_map
+    subscribe_to_updates: true
 
   inflation_layer:
-    inflation_radius: 1.0
+    inflation_radius: 10.0
