@@ -37,13 +37,9 @@
     <!-- Octomap server node -->
     <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
         <param name="frame_id" value="world" />
-        <param name="resolution" value="0.2" />
-        <!-- Filter out elevated structures like bridges -->
-        <param name="min_z" value="0.0"/>
-        <!-- Minimum height to include -->
-        <param name="max_z" value="1.5"/>
-        <!-- Max height; above this is excluded -->
-
+        <param name="resolution" value=".9" />
+        <param name="pointcloud_max_z" value="2.0" />
+        <param name="pointcloud_min_z" value="-3.0" />
         <!-- Publish 2D projection for costmap -->
         <param name="latch_multires_map" value="true"/>
         <param name="publish_free_space" value="true"/>

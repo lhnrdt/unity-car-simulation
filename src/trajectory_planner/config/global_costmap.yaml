@@ -3,14 +3,9 @@ global_costmap:
   robot_base_frame: OurCar/INS
   update_frequency: .5
   publish_frequency: .5
-  width: 500.0
-  height: 200.0
-  resolution: 1.0
-  origin_x: -150 # X coordinate of the bottom-left corner
-  origin_y: -75 # Y coordinate of the bottom-left corner
 
   footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
-  
+
   plugins:
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
     - { name: inflation_layer, type: "costmap_2d::InflationLayer" }
@@ -20,4 +15,4 @@ global_costmap:
     subscribe_to_updates: true
 
   inflation_layer:
-    inflation_radius: 5.0
+    inflation_radius: 30.0

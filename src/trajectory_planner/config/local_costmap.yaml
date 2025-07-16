@@ -6,8 +6,8 @@ local_costmap:
   transform_tolerance: 1.0
 
   rolling_window: true
-  width: 30.0
-  height: 30.0
+  width: 20.0
+  height: 20.0
   resolution: .8
 
 
@@ -35,4 +35,4 @@ local_costmap:
       raytrace_range: 20.0
 
   inflation_layer:
-    inflation_radius: 1.0
+    inflation_radius: 8.0
