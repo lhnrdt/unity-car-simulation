@@ -1,16 +1,15 @@
 local_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: 2.0
-  publish_frequency: 2.0
+  update_frequency: 5.0
+  publish_frequency: 5.0
   transform_tolerance: 1.0
 
   rolling_window: true
-  width: 10.0
-  height: 10.0
-  resolution: 0.4
+  width: 30.0
+  height: 30.0
+  resolution: .8
 
-  origin_y: 40.0
 
   footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
 
@@ -24,17 +23,16 @@ local_costmap:
     subscribe_to_updates: true
 
   obstacle_layer:
-    observation_sources: point_cloud
-    point_cloud:
-      data_type: PointCloud2
-      topic: /octomap_point_cloud_centers
+    observation_sources: slice_scan
+    slice_scan:
+      data_type: LaserScan
+      topic: /slice_scan
       marking: true
       clearing: true
-      sensor_frame: OurCar/Sensors/DepthCamera
       min_obstacle_height: 0.0
       max_obstacle_height: 2.0
-      obstacle_range: 10.0
-      raytrace_range: 12.0
+      obstacle_range: 20.0
+      raytrace_range: 20.0
 
   inflation_layer:
-    inflation_radius: 10.0
+    inflation_radius: 1.0
