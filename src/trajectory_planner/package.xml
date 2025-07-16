@@ -67,8 +67,7 @@
   <exec_depend>roscpp</exec_depend>
   <exec_depend>teb_local_planner</exec_depend>
   <exec_depend>tf</exec_depend>
-  <exec_depend>octomap_rviz_plugins</exec_depend>
-
+  <build_depend>pointcloud_to_laserscan</build_depend>
 
   <!-- The export tag contains other, unspecified, tags -->
   <export>

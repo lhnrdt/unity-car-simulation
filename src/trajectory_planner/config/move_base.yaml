@@ -1,7 +1,5 @@
 base_global_planner: global_planner/GlobalPlanner
-# use default local planner
-#base_local_planner: "base_local_planner/TrajectoryPlannerROS"
-# use teb local planner
+
 base_local_planner: teb_local_planner/TebLocalPlannerROS
 
 # Controller

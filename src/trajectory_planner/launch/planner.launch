@@ -14,10 +14,10 @@
         <param name="max_height" value="2.0"/>
         <param name="angle_min" value="-1.047"/>
         <param name="angle_max" value="1.047"/>
-        <param name="angle_increment" value="0.02"/>
+        <param name="angle_increment" value="0.01"/>
         <param name="range_min" value="0.5"/>
-        <param name="range_max" value="20.0"/>
-        <remap from="cloud_in" to="/perception/pcl/points"/>
+        <param name="range_max" value="30.0"/>
+        <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>
         <remap from="scan" to="/slice_scan"/>
     </node>
 

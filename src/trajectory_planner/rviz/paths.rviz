@@ -5,12 +5,17 @@ Panels:
     Property Tree Widget:
       Expanded:
         - /Global Options1
+        - /Pointcloud Raw1
         - /Segmentation Camera1
+        - /Octomap_3D1
         - /Depth Camera2
         - /Global Costmap1
         - /Local Costmap1
-        - /Path1
+        - /Global Path1
+        - /Local Path1
         - /LaserScan1
+        - /Marker1
+        - /Marker1/Namespaces1
       Splitter Ratio: 0.5403376817703247
     Tree Height: 672
   - Class: rviz/Selection
@@ -152,7 +157,7 @@ Visualization Manager:
       Size (Pixels): 3
       Size (m): 0.10000000149011612
       Style: Flat Squares
-      Topic: /perception/pcl/points
+      Topic: /perception/pcl/points_preprocessed
       Unreliable: false
       Use Fixed Frame: true
       Use rainbow: true
@@ -248,7 +253,7 @@ Visualization Manager:
       Max. Octree Depth: 16
       Min. Height Display: -3.4028234663852886e+38
       Name: Octomap_3D
-      Octomap Topic: /perception/octomap/octomap_binary
+      Octomap Topic: /octomap_full
       Queue Size: 5
       Value: false
       Voxel Alpha: 1
@@ -314,7 +319,7 @@ Visualization Manager:
       Head Diameter: 0.30000001192092896
       Head Length: 0.20000000298023224
       Length: 0.30000001192092896
-      Line Style: Billboards
+      Line Style: Lines
       Line Width: 0.30000001192092896
       Name: Global Path
       Offset:
@@ -348,7 +353,7 @@ Visualization Manager:
       Head Length: 0.20000000298023224
       Length: 0.30000001192092896
       Line Style: Billboards
-      Line Width: 0.10000000149011612
+      Line Width: 0.30000001192092896
       Name: Local Path
       Offset:
         X: 0
@@ -410,7 +415,7 @@ Visualization Manager:
       Color: 115; 210; 22
       Color Transformer: FlatColor
       Decay Time: 0
-      Enabled: true
+      Enabled: false
       Invert Rainbow: false
       Max Color: 255; 255; 255
       Min Color: 0; 0; 0
@@ -425,7 +430,7 @@ Visualization Manager:
       Unreliable: false
       Use Fixed Frame: true
       Use rainbow: true
-      Value: true
+      Value: false
     - Alpha: 1
       Axes Length: 1
       Axes Radius: 0.10000000149011612
@@ -494,6 +499,20 @@ Visualization Manager:
       Use Fixed Frame: true
       Use rainbow: false
       Value: true
+    - Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /move_base/TebLocalPlannerROS/teb_markers
+      Name: Marker
+      Namespaces:
+        InfeasibleRobotPoses: true
+        LineObstacles: true
+        PointObstacles: true
+        PolyObstacles: true
+        RobotFootprintModel: true
+        TebContainer: true
+        ViaPoints: true
+      Queue Size: 100
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -522,7 +541,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 86.26091766357422
+      Distance: 49.12361145019531
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -530,17 +549,17 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: 15.467336654663086
-        Y: 1.8719583749771118
-        Z: -8.493112564086914
+        X: -9.314030647277832
+        Y: 2.097121238708496
+        Z: 5.103123188018799
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.0153980255126953
+      Pitch: 0.7853981852531433
       Target Frame: OurCar/Center
-      Yaw: 0.43039828538894653
+      Yaw: 0.7853981852531433
     Saved:
       - Class: rviz/Orbit
         Distance: 24.759632110595703

@@ -3,8 +3,6 @@ TebLocalPlannerROS:
   map_frame: world
   robot_base_frame: OurCar/INS
 
-
-
   # Trajectory
   teb_autosize: true
   dt_ref: 0.6
@@ -18,7 +16,7 @@ TebLocalPlannerROS:
   max_vel_theta: 2.0
   acc_lim_x: 1.5
   acc_lim_theta: 3.0
-  min_turning_radius: 6.0
+  min_turning_radius: 12.0
 
   # Car-like robot
   carlike: true
@@ -26,9 +24,9 @@ TebLocalPlannerROS:
   cmd_angle_instead_rotvel: true
 
   # Goal tolerances
-  xy_goal_tolerance: 0.3
+  xy_goal_tolerance: 1.0
   yaw_goal_tolerance: 0.2
-  free_goal_vel: false
+  free_goal_vel: true
 
   # Obstacles
   min_obstacle_dist: 1.1
@@ -45,18 +43,17 @@ TebLocalPlannerROS:
   no_outer_iterations: 2
   optimization_activate: true
   optimization_verbose: false
+  enable_multithreading: true
 
   # Visualization
   publish_feedback: true
 
-
   # Costmap converter
-  # costmap_converter_plugin: "costmap_converter::CostmapToPolygonsDBSMCCH"
-  # costmap_converter_spin_thread: true
-  # costmap_converter_rate: 5.0
+  costmap_converter_plugin: "costmap_converter::CostmapToPolygonsDBSMCCH"
+  costmap_converter_spin_thread: true
+  costmap_converter_rate: 5.0
 
-  # costmap_converter:
-  #   costmap_converter::CostmapToPolygonsDBSMCCH:
-  #     cluster_max_distance: 0.4
-  #     cluster_min_pts: 2
-  #     cluster_max_pts: 30
+  costmap_converter/CostmapToPolygonsDBSMCCH:
+    cluster_max_distance: 1.8
+    cluster_min_pts: 2
+    cluster_max_pts: 40

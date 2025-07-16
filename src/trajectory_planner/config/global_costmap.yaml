@@ -8,11 +8,8 @@ global_costmap:
 
   plugins:
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
-    #- { name: inflation_layer, type: "costmap_2d::InflationLayer" }
 
   static_layer:
     map_topic: /projected_map
     subscribe_to_updates: true
 
-  inflation_layer:
-    inflation_radius: 30.0
