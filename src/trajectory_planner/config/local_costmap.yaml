@@ -1,8 +1,8 @@
 local_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: 5.0
-  publish_frequency: 5.0
+  update_frequency: 10.0
+  publish_frequency: 10.0
   transform_tolerance: 1.0
 
   rolling_window: true

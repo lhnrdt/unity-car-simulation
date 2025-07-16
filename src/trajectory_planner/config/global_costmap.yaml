@@ -1,14 +1,14 @@
 global_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: .5
-  publish_frequency: .5
+  update_frequency: 1.0
+  publish_frequency: 1.0
 
   footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
 
   plugins:
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
-    - { name: inflation_layer, type: "costmap_2d::InflationLayer" }
+    #- { name: inflation_layer, type: "costmap_2d::InflationLayer" }
 
   static_layer:
     map_topic: /projected_map
