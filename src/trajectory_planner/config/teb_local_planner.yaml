@@ -11,12 +11,12 @@ TebLocalPlannerROS:
   global_plan_viapoint_sep: 0.5
 
   # Robot
-  max_vel_x: 2.0
-  max_vel_x_backwards: 1.0
-  max_vel_theta: 2.0
-  acc_lim_x: 1.5
+  max_vel_x: 50.0
+  max_vel_x_backwards: 10.0
+  max_vel_theta: 5.0
+  acc_lim_x: 5.0
   acc_lim_theta: 3.0
-  min_turning_radius: 15.0
+  min_turning_radius: 10.0
 
   # Car-like robot
   carlike: true

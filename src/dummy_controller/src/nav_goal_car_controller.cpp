@@ -9,7 +9,7 @@
 #include <tf2/utils.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
 #include <dynamic_reconfigure/server.h>
-#include <dummy_controller/PidSteeringConfig.h>  // Replace with your actual cfg file
+//#include <dummy_controller/PidSteeringConfig.h>  // Replace with your actual cfg file
 
 // --- Vehicle Parameters ---
 const float wheelbase = 2.0;
@@ -34,11 +34,11 @@ ros::Publisher control_pub;
 double integral_error = 0.0;
 double previous_error = 0.0;
 
-void dynamicCallback(controller::PIDConfig &config, uint32_t level) {
-    kp_steering = config.kp_steering;
-    ki_steering = config.ki_steering;
-    kd_steering = config.kd_steering;
-}
+// void dynamicCallback(controller::PIDConfig &config, uint32_t level) {
+//     kp_steering = config.kp_steering;
+//     ki_steering = config.ki_steering;
+//     kd_steering = config.kd_steering;
+// }
 
 // --- Callback: cmd_vel ---
 void cmdVelCallback(const geometry_msgs::Twist::ConstPtr& msg) {
@@ -124,10 +124,10 @@ int main(int argc, char** argv) {
     ros::init(argc, argv, "controller_pid_dynamic");
     ros::NodeHandle nh;
 
-    dynamic_reconfigure::Server<controller::PIDConfig> server;
-    dynamic_reconfigure::Server<controller::PIDConfig>::CallbackType f;
-    f = boost::bind(&dynamicCallback, _1, _2);
-    server.setCallback(f);
+    // dynamic_reconfigure::Server<controller::PIDConfig> server;
+    // dynamic_reconfigure::Server<controller::PIDConfig>::CallbackType f;
+    // f = boost::bind(&dynamicCallback, _1, _2);
+    // server.setCallback(f);
 
     ros::Subscriber cmd_sub = nh.subscribe("/cmd_vel", 1, cmdVelCallback);
     ros::Subscriber odom_sub = nh.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/twist", 1, odomCallback);

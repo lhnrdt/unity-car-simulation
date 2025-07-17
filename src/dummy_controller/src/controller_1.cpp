@@ -11,14 +11,14 @@
 
 // --- Vehicle Parameters ---
 const float wheelbase = 2.0;
-const float max_speed = 5.0;
-const float kp_throttle = 0.75;
+const float max_speed = 50.0;
+const float kp_throttle = 2.0;
 const float speed_threshold = 0.05;
 
 // --- PID Steering Parameters ---
-const float kp_steering = 1.5;
-// const float ki_steering = 0.0; // Integral (commented out)
-// const float kd_steering = 0.5; // Derivative (commented out)
+const float kp_steering = 2.0;
+const float ki_steering = 0.0; // Integral (commented out)
+const float kd_steering = 0.75; // Derivative (commented out)
 
 float desired_speed = 0.0;
 float current_speed = 0.0;
@@ -30,13 +30,13 @@ ros::Publisher control_pub;
 // --- Helper Functions ---
 float steerLeft(double heading_error) {
     double strength = std::min(std::abs(heading_error) * kp_steering, 1.0);
-    // Uncomment PID terms below if needed
-    // static double integral = 0.0;
-    // static double previous_error = 0.0;
-    // integral += heading_error;
-    // double derivative = heading_error - previous_error;
-    // strength += ki_steering * integral + kd_steering * derivative;
-    // previous_error = heading_error;
+    //Uncomment PID terms below if needed
+    static double integral = 0.0;
+    static double previous_error = 0.0;
+    integral += heading_error;
+    double derivative = heading_error - previous_error;
+    strength += ki_steering * integral + kd_steering * derivative;
+    previous_error = heading_error;
 
     ROS_INFO("Steering Left | Error: %.3f | Cmd: -%.3f", heading_error, strength);
     return strength;
@@ -44,13 +44,13 @@ float steerLeft(double heading_error) {
 
 float steerRight(double heading_error) {
     double strength = std::min(std::abs(heading_error) * kp_steering, 1.0);
-    // Uncomment PID terms below if needed
-    // static double integral = 0.0;
-    // static double previous_error = 0.0;
-    // integral += heading_error;
-    // double derivative = heading_error - previous_error;
-    // strength += ki_steering * integral + kd_steering * derivative;
-    // previous_error = heading_error;
+    //Uncomment PID terms below if needed
+    static double integral = 0.0;
+    static double previous_error = 0.0;
+    integral += heading_error;
+    double derivative = heading_error - previous_error;
+    strength += ki_steering * integral + kd_steering * derivative;
+    previous_error = heading_error;
 
     ROS_INFO("Steering Right | Error: %.3f | Cmd: +%.3f", heading_error, strength);
     return -strength;
