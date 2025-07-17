@@ -9,4 +9,7 @@
       
       <!-- Perception Node -->
       <include file="$(find perception)/launch/perception_all.launch" />
+
+      <!-- Trajectory Planner Node -->
+      <include file="$(find trajectory_planner)/launch/planner.launch" />
 </launch>

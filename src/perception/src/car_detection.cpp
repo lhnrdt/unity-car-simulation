@@ -10,15 +10,19 @@
 #include <opencv2/opencv.hpp>
 #include <iomanip>
 #include <sstream>
+#include "communication/Cars.h"
+#include "communication/Car.h"
 
 class CarDetector {
 private:
     ros::NodeHandle nh_;
     image_transport::ImageTransport it_;
     image_transport::Subscriber rgb_sub_, semantic_sub_, depth_sub_;
-    ros::Publisher detected_pub_, distance_pub_, new_car_pub_, debug_image_pub_; //debug_mask_pub_  debug_depth_pub_
-    ros::Publisher bbox_pub_, masked_depth_pub_;
+    ros::Publisher debug_image_pub_; //debug_mask_pub_  debug_depth_pub_
+    ros::Publisher bbox_pub_;
+    ros::Publisher masked_depth_pub_;
     ros::Publisher masked_depth_car_pub_;
+    ros::Publisher cars_pub_;
 
     bool use_semantic_camera_;
     cv::Mat current_rgb_image_, current_semantic_image_ , current_depth_image_;
@@ -44,13 +48,11 @@ public:
         rgb_sub_ = it_.subscribe("/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraLeft/image_raw", 1, &CarDetector::rgbCallback, this);
         depth_sub_ = it_.subscribe("/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw", 1, &CarDetector::depthCallback, this);
 
-                detected_pub_ = nh_.advertise<std_msgs::Bool>("/perception/carDetection/detected", 1);
-        distance_pub_ = nh_.advertise<std_msgs::Float64>("/perception/carDetection/distance", 1);
-        new_car_pub_ = nh_.advertise<std_msgs::Bool>("/perception/carDetection/newCar", 1);
         debug_image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/image", 1);
         bbox_pub_ = nh_.advertise<geometry_msgs::PolygonStamped>("/perception/carDetection/bbox", 1);
         masked_depth_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/depth_masked", 1);
         masked_depth_car_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/masked_depth_car", 1);
+        cars_pub_ = nh_.advertise<communication::Cars>("/perception/cars", 1);
         // debug_mask_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/mask", 1); // commented out
         // debug_depth_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/car/debug_depth", 1); // commented out
 
@@ -160,23 +162,13 @@ public:
             }
         }
         
-        // Publish car detection
-        std_msgs::Bool detected_msg;
-        detected_msg.data = true;
-        detected_pub_.publish(detected_msg);
         
-        // Publish new car detection
-        std_msgs::Bool new_car_msg;
-        new_car_msg.data = new_car_detected_;
-        new_car_pub_.publish(new_car_msg);
-        
+
         last_detected_region_ = search_region;
         has_detected_region_ = true;
         previous_detection_area_ = current_detection_area;
 
-        // Publish bounding box as PolygonStamped
-        geometry_msgs::PolygonStamped bbox_msg = rectToPolygonStamped(search_region, "camera_frame");
-        bbox_pub_.publish(bbox_msg);
+        
 
         // Calculate distance to car
         float car_distance = -1.0;
@@ -201,14 +193,27 @@ public:
         // Store distance for debug display
         last_car_distance_ = car_distance;
         
-        // Publish distance
-        std_msgs::Float64 distance_msg;
-        distance_msg.data = car_distance;
-        distance_pub_.publish(distance_msg);
         
         // Always publish debug image
         publishDebugImage(current_rgb_image_);
         // publishDebugDepthImage(search_region); // commented out
+
+        // Publish bounding box as PolygonStamped
+        geometry_msgs::PolygonStamped bbox_msg = rectToPolygonStamped(search_region, "camera_frame");
+        bbox_pub_.publish(bbox_msg);
+
+        // In processDetection or equivalent, after detecting a car:
+        communication::Cars cars_msg;
+        communication::Car car_msg;
+        car_msg.isObstacle = true;
+        car_msg.distance = last_car_distance_;
+        car_msg.position.x = last_detected_region_.x + last_detected_region_.width / 2.0;
+        car_msg.position.y = last_detected_region_.y + last_detected_region_.height / 2.0;
+        car_msg.position.z = 0.0;
+        // Fill bbox as geometry_msgs::PolygonStamped
+        car_msg.bbox = bbox_msg;
+        cars_msg.cars.push_back(car_msg);
+        cars_pub_.publish(cars_msg);
     }
 
     bool findCarRegion(const cv::Mat& semantic, cv::Rect& region) {
