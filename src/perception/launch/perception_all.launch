@@ -1,29 +1,29 @@
 <launch>
   <!-- Nodelet manager -->
-   <!-- Nodelet manager -->
+  <!-- Nodelet manager -->
   <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
 
   <node pkg="topic_tools" type="relay" name="relay_camera_info" args="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info /perception/carDetection/camera_info"/>
-  
-  
-  <!-- Depth image to PointCloud2 -->
-<node pkg="nodelet" type="nodelet" name="depth_to_pcl"
-      args="load depth_image_proc/point_cloud_xyz nodelet_manager">
-  <remap from="image_rect"  to="/perception/carDetection/depth_masked"/>
-  <remap from="camera_info" to="/perception/carDetection/camera_info"/>  <!--/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info-->
-  <remap from="points"      to="/perception/pcl/points"/>
-</node>
 
-<node pkg="nodelet" type="nodelet" name="depth_to_pcl_original"
-      args="load depth_image_proc/point_cloud_xyz nodelet_manager">
-  <remap from="image_rect"  to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
-  <remap from="camera_info" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info"/>  <!--/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info-->
-  <remap from="points"      to="/perception/pcl/points_original"/>
-</node>
-  
- <!-- PassThrough Filter as a Nodelet -->
- 
- <node pkg="nodelet" type="nodelet" name="passthrough" args="load pcl/PassThrough nodelet_manager" output="screen">
+
+  <!-- Depth image to PointCloud2 -->
+  <node pkg="nodelet" type="nodelet" name="depth_to_pcl" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
+    <remap from="image_rect" to="/perception/carDetection/depth_masked"/>
+    <remap from="camera_info" to="/perception/carDetection/camera_info"/>
+    <!--/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info-->
+    <remap from="points" to="/perception/pcl/points"/>
+  </node>
+
+  <node pkg="nodelet" type="nodelet" name="depth_to_pcl_original" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
+    <remap from="image_rect" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
+    <remap from="camera_info" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info"/>
+    <!--/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info-->
+    <remap from="points" to="/perception/pcl/points_original"/>
+  </node>
+
+  <!-- PassThrough Filter as a Nodelet -->
+
+  <node pkg="nodelet" type="nodelet" name="passthrough" args="load pcl/PassThrough nodelet_manager" output="screen">
     <remap from="~input" to="/perception/pcl/points" />
     <remap from="~output" to="/perception/pcl/points_preprocessed" />
     <rosparam>
@@ -34,24 +34,24 @@
     </rosparam>
   </node>
 
-  
+
   <node pkg="perception" type="tf_publisher_node" name="tf_publisher_node" output="screen"/>
-  
-  
- 
- 
- 
- 
- <!-- Normal traffic light detector -->
- 
- <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
+
+
+
+
+
+
+  <!-- Normal traffic light detector -->
+
+  <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
     <param name="use_semantic_camera" value="true"/>
     <param name="pixel_threshold" value="10"/>
     <param name="area_change_threshold" value="0.5"/>
-</node>
+  </node>
 
- <!-- Traffic light detector (debugging version) - commented out -->
- <!--
+  <!-- Traffic light detector (debugging version) - commented out -->
+  <!--
  <node pkg="perception" type="traffic_light_detector_debug" name="traffic_light_detector_debug" output="screen">
     <param name="use_semantic_camera" value="true"/>
     <param name="debug_mode" value="true"/>
@@ -59,25 +59,27 @@
 </node>
  -->
 
- <!-- Car detection node -->
- 
- <node pkg="perception" type="car_detection" name="car_detection" output="screen">
+  <!-- Car detection node -->
+
+  <node pkg="perception" type="car_detection" name="car_detection" output="screen">
     <param name="use_semantic_camera" value="true"/>
     <param name="pixel_threshold" value="10"/>
     <param name="area_change_threshold" value="0.5"/>
- </node>
+  </node>
 
   <!-- Octomap server node -->
 
   <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
-  <param name="frame_id" value="world" />
-  <param name="resolution" value="0.2" />
-  <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
-</node>
+    <param name="frame_id" value="world" />
+    <param name="resolution" value="0.4" />  <!-- Increased from 0.2 for better performance -->
+    <!-- Performance optimizations -->
+    <param name="latch_multires_map" value="false" />  <!-- Disable for better performance -->
+    <param name="publish_free_space" value="false" />  <!-- Disable for better performance -->
+    <param name="base_scan_topic" value="/slice_scan" />  <!-- Use laser scan instead of point cloud -->
+    <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
+  </node>
 
 
   <node pkg="perception" type="extend_map" name="extend_map" output="screen"/>
 
 </launch>
-
-
