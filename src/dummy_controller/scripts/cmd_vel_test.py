@@ -12,8 +12,9 @@ def publish_cmd_vel(linear_x, angular_z, duration):
 
     rate = rospy.Rate(10)  # 10 Hz
     start_time = rospy.Time.now().to_sec()
+    end_time = start_time + duration
 
-    while rospy.Time.now().to_sec() - start_time < duration:
+    while rospy.Time.now().to_sec() < end_time:
         pub.publish(msg)
         rate.sleep()
 
@@ -25,13 +26,13 @@ def publish_cmd_vel(linear_x, angular_z, duration):
 if __name__ == "__main__":
     rospy.init_node('cmd_vel_test_sequence')
 
-    rospy.loginfo("Going forward 2m...")
-    publish_cmd_vel(, 0.0, 2.0)
+    rospy.loginfo("Going forward 5seconds...")
+    publish_cmd_vel(5.0, 0.0, 5.0)
 
-    rospy.sleep(1.0)
+    rospy.sleep(5.0)
 
-    rospy.loginfo("Going backward 2m...")
-    publish_cmd_vel(-1.0, 0.0, 2.0)
+    rospy.loginfo("Going backward 5seconds...")
+    publish_cmd_vel(-5.0, 0.0, 5.0)
 
     rospy.loginfo("Test complete. Vehicle stopped.")
 
