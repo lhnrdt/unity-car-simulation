@@ -1,2 +1,0 @@
-sudo apt-get install ros-noetic-octomap-rviz-plugins (already in perception now)
-sudo apt install ros-noetic-global-planner
