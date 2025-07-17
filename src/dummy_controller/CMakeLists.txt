@@ -2,14 +2,13 @@ cmake_minimum_required(VERSION 3.0.2)
 project(dummy_controller)
 add_compile_options(-std=c++17)
 
+find_package(dynamic_reconfigure REQUIRED)
 
 find_package(catkin REQUIRED COMPONENTS
   roscpp
   std_msgs
   simulation
   communication
-  //roscpp
-  //std_msgs
   nav_msgs
   geometry_msgs
   angles
@@ -17,6 +16,9 @@ find_package(catkin REQUIRED COMPONENTS
 )
 
 
+generate_dynamic_reconfigure_options(
+  cfg/PidSteering.cfg
+)
 
 
 catkin_package(
@@ -25,12 +27,14 @@ catkin_package(
 #  CATKIN_DEPENDS mav_msgs roscpp std_msgs
 #  DEPENDS system_lib
   CATKIN_DEPENDS simulation roscpp std_msgs communication
+  DEPENDS dynamic_reconfigure
 )
 
 
 include_directories(
 # include
   ${catkin_INCLUDE_DIRS}
+  ${dynamic_reconfigure_INCLUDE_DIRS}
 )
 
 
