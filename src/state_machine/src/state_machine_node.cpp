@@ -1,9 +1,10 @@
 #include "state_machine.h"
 #include <tf2/LinearMath/Transform.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <std_msgs/Bool.h>
+#include <nav_msgs/Path.h>
 
-StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), 
-    follow_trajectory_client_("follow_trajectory", true) {
+StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
     
     // Initialize state
     current_state_ = IDLE;
@@ -16,13 +17,14 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh),
     nh_.param("state_update_rate", state_update_rate_, 10.0);
     
     // Initialize publishers
-    current_state_pub_ = nh_.advertise<std_msgs::String>("/current_state", 1);
+    driving_state_pub_ = nh_.advertise<communication::DrivingState>("/driving_state", 1);
     
     // Initialize subscribers
-    objects_sub_ = nh_.subscribe("/perception/objects", 1, &StateMachine::objectsCallback, this);
-    traffic_light_sub_ = nh_.subscribe("/perception/traffic_light", 1, &StateMachine::trafficLightCallback, this);
+    traffic_light_state_sub_ = nh_.subscribe("/perception/traffic_light", 1, &StateMachine::trafficLightStateCallback, this);
+    cars_sub_ = nh_.subscribe("/perception/cars", 1, &StateMachine::carsCallback, this);
     odometry_sub_ = nh_.subscribe("/odometry", 1, &StateMachine::odometryCallback, this);
     global_path_sub_ = nh_.subscribe("/global_path", 1, &StateMachine::globalPathCallback, this);
+    waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this); // New subscriber
     
     // Initialize service clients
     reset_planner_client_ = nh_.serviceClient<communication::reset_planner>("/reset_planner");
@@ -34,31 +36,32 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh),
     ROS_INFO("State Machine initialized. Waiting for action server...");
     
     // Wait for action server to come up
-    follow_trajectory_client_.waitForServer(ros::Duration(5.0));
-    if (follow_trajectory_client_.isServerConnected()) {
-        ROS_INFO("Follow trajectory action server connected!");
-    } else {
-        ROS_WARN("Follow trajectory action server not available!");
-    }
-    
+    // Remove all code related to FollowTrajectoryAction, action client, sendGoal, cancelGoal, and related logic
+    // Remove includes for actionlib or FollowTrajectoryAction
+    // Remove executeCurrentState logic for sending trajectory goals
     ROS_INFO("State Machine ready!");
 }
 
 StateMachine::~StateMachine() {
     // Cancel any ongoing actions
-    if (follow_trajectory_client_.isServerConnected()) {
-        follow_trajectory_client_.cancelAllGoals();
-    }
+    // Remove all code related to FollowTrajectoryAction, action client, sendGoal, cancelGoal, and related logic
+    // Remove includes for actionlib or FollowTrajectoryAction
+    // Remove executeCurrentState logic for sending trajectory goals
 }
 
-void StateMachine::objectsCallback(const communication::ObjectArray::ConstPtr& msg) {
-    latest_objects_ = msg;
-    ROS_DEBUG("Received %lu objects", msg->objects.size());
+void StateMachine::trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg) {
+    latest_traffic_light_state_ = msg;
+    ROS_DEBUG("Traffic light state: %u, detected: %s, distance: %.2f", msg->state, msg->detected ? "true" : "false", msg->distance);
+    ROS_INFO_THROTTLE(2.0, "[TrafficLight] State: %u (%s), Detected: %s, Distance: %.2f m", msg->state, 
+        (msg->state == communication::TrafficLight::RED ? "RED" : (msg->state == communication::TrafficLight::YELLOW ? "YELLOW" : (msg->state == communication::TrafficLight::GREEN ? "GREEN" : "UNKNOWN"))),
+        msg->detected ? "true" : "false", msg->distance);
 }
 
-void StateMachine::trafficLightCallback(const communication::TrafficLightState::ConstPtr& msg) {
-    latest_traffic_light_ = msg;
-    ROS_DEBUG("Traffic light state: %d", msg->state);
+void StateMachine::carsCallback(const communication::Cars::ConstPtr& msg) {
+    latest_cars_ = msg;
+    ROS_DEBUG("Received %lu cars", msg->cars.size());
+    ROS_INFO_THROTTLE(2.0, "[Cars] Detected %lu car(s). Closest car distance: %.2f m", msg->cars.size(),
+        (msg->cars.empty() ? -1.0 : msg->cars[0].distance));
 }
 
 void StateMachine::odometryCallback(const nav_msgs::Odometry::ConstPtr& msg) {
@@ -72,17 +75,21 @@ void StateMachine::globalPathCallback(const communication::Path::ConstPtr& msg) 
     ROS_DEBUG("Global path received with %lu poses", msg->poses.size());
 }
 
+void StateMachine::waypointPathCallback(const nav_msgs::Path::ConstPtr& msg) {
+    latest_waypoint_path_ = msg;
+    ROS_DEBUG("Waypoint path received with %lu poses", msg->poses.size());
+}
+
 void StateMachine::stateTimerCallback(const ros::TimerEvent& event) {
     // Update state based on current conditions
     updateState();
     
-    // Execute current state
-    executeCurrentState();
-    
-    // Publish current state
-    std_msgs::String state_msg;
-    state_msg.data = current_state_string_;
-    current_state_pub_.publish(state_msg);
+    // Publish DrivingState.msg with canDrive field
+    communication::DrivingState driving_state_msg;
+    driving_state_msg.state = static_cast<uint8_t>(current_state_);
+    driving_state_msg.state_name = current_state_string_;
+    driving_state_msg.canDrive = (current_state_ == FOLLOW_PATH);
+    driving_state_pub_.publish(driving_state_msg);
 }
 
 void StateMachine::updateState() {
@@ -100,8 +107,8 @@ void StateMachine::updateState() {
     else if (isObstacleDetected()) {
         new_state = AVOID_OBSTACLE;
     }
-    // If we have a path and no obstacles, follow it
-    else if (latest_global_path_ && !latest_global_path_->poses.empty()) {
+    // If we have waypoints, follow them
+    else if (latest_waypoint_path_ && !latest_waypoint_path_->poses.empty()) {
         new_state = FOLLOW_PATH;
     }
     // Default to idle
@@ -112,57 +119,6 @@ void StateMachine::updateState() {
     // Transition to new state if different
     if (new_state != current_state_) {
         transitionToState(new_state);
-    }
-}
-
-void StateMachine::executeCurrentState() {
-    switch (current_state_) {
-        case IDLE:
-            // Do nothing, wait for path
-            break;
-            
-        case FOLLOW_PATH:
-            if (!follow_trajectory_client_.isServerConnected()) {
-                ROS_WARN_THROTTLE(5.0, "Trajectory planner not available!");
-                break;
-            }
-            
-            // Send trajectory goal if not already active
-            if (follow_trajectory_client_.getState() == actionlib::SimpleClientGoalState::PENDING ||
-                follow_trajectory_client_.getState() == actionlib::SimpleClientGoalState::SUCCEEDED) {
-                sendTrajectoryGoal();
-            }
-            break;
-            
-        case STOP_AT_TRAFFIC_LIGHT:
-            // Cancel trajectory following and stop
-            cancelTrajectoryGoal();
-            ROS_INFO_THROTTLE(2.0, "Stopping at traffic light");
-            break;
-            
-        case AVOID_OBSTACLE:
-            // Cancel current trajectory and request replanning
-            cancelTrajectoryGoal();
-            ROS_INFO_THROTTLE(2.0, "Avoiding obstacle");
-            break;
-            
-        case EMERGENCY_STOP:
-            // Cancel all goals and stop immediately
-            cancelTrajectoryGoal();
-            ROS_WARN_THROTTLE(1.0, "EMERGENCY STOP!");
-            break;
-            
-        case ERROR:
-            // Try to recover by resetting planner
-            ROS_ERROR_THROTTLE(5.0, "State machine in ERROR state, attempting recovery...");
-            communication::reset_planner srv;
-            if (reset_planner_client_.call(srv)) {
-                ROS_INFO("Planner reset successful");
-                transitionToState(IDLE);
-            } else {
-                ROS_ERROR("Failed to reset planner");
-            }
-            break;
     }
 }
 
@@ -188,96 +144,48 @@ std::string StateMachine::stateToString(DrivingState state) {
 }
 
 bool StateMachine::isObstacleDetected() {
-    if (!latest_objects_ || !latest_odometry_) {
+    if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_) {
         return false;
     }
-    
-    double distance = calculateDistanceToObstacle();
-    return distance < obstacle_detection_threshold_;
+    double min_distance = std::numeric_limits<double>::max();
+    for (const auto& car : latest_cars_->cars) {
+        if (car.isObstacle && car.distance < min_distance) {
+            min_distance = car.distance;
+        }
+    }
+    return min_distance < obstacle_detection_threshold_;
 }
 
 bool StateMachine::isTrafficLightRed() {
-    if (!latest_traffic_light_) {
+    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
         return false;
     }
-    return latest_traffic_light_->state == communication::TrafficLightState::RED;
+    return latest_traffic_light_state_->state == communication::TrafficLight::RED;
 }
 
 bool StateMachine::isEmergencyStopRequired() {
-    if (!latest_objects_ || !latest_odometry_) {
+    if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_) {
         return false;
     }
-    
-    double distance = calculateDistanceToObstacle();
-    return distance < emergency_stop_distance_;
-}
-
-double StateMachine::calculateDistanceToObstacle() {
-    if (!latest_objects_ || !latest_odometry_) {
-        return std::numeric_limits<double>::max();
-    }
-    
     double min_distance = std::numeric_limits<double>::max();
-    
-    for (const auto& object : latest_objects_->objects) {
-        // Calculate distance between vehicle and object
-        double dx = object.pose.position.x - latest_odometry_->pose.pose.position.x;
-        double dy = object.pose.position.y - latest_odometry_->pose.pose.position.y;
-        double distance = std::sqrt(dx*dx + dy*dy);
-        
-        if (distance < min_distance) {
-            min_distance = distance;
+    for (const auto& car : latest_cars_->cars) {
+        if (car.isObstacle && car.distance < min_distance) {
+            min_distance = car.distance;
         }
     }
-    
-    return min_distance;
+    return min_distance < emergency_stop_distance_;
 }
 
 double StateMachine::calculateDistanceToTrafficLight() {
-    // This is a simplified implementation
-    // In a real system, you would need to know the traffic light position
-    // For now, we'll assume traffic lights are detected within a certain range
-    if (!latest_traffic_light_) {
+    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
         return std::numeric_limits<double>::max();
     }
-    
-    // Simplified: assume traffic light is detected if we have traffic light data
-    return 5.0; // Placeholder distance
+    return latest_traffic_light_state_->distance;
 }
 
-void StateMachine::sendTrajectoryGoal() {
-    if (!latest_global_path_ || latest_global_path_->poses.empty()) {
-        ROS_WARN("No global path available for trajectory goal");
-        return;
-    }
-    
-    communication::FollowTrajectoryGoal goal;
-    
-    // Convert global path to trajectory (simplified)
-    // In a real implementation, the trajectory planner would handle this
-    goal.trajectory.poses = latest_global_path_->poses;
-    
-    // Send the goal
-    follow_trajectory_client_.sendGoal(goal,
-        boost::bind(&StateMachine::handleTrajectoryFeedback, this),
-        actionlib::SimpleActionClient<communication::FollowTrajectoryAction>::SimpleActiveCallback(),
-        actionlib::SimpleActionClient<communication::FollowTrajectoryAction>::SimpleFeedbackCallback());
-    
-    ROS_INFO("Sent trajectory goal with %lu poses", goal.trajectory.poses.size());
-}
-
-void StateMachine::cancelTrajectoryGoal() {
-    if (follow_trajectory_client_.isServerConnected()) {
-        follow_trajectory_client_.cancelAllGoals();
-        ROS_INFO("Cancelled trajectory goals");
-    }
-}
-
-void StateMachine::handleTrajectoryFeedback() {
-    // This function is called when trajectory feedback is received
-    // Add logging or additional logic here
-    ROS_DEBUG("Received trajectory feedback");
-}
+// Remove all code related to FollowTrajectoryAction, action client, sendGoal, cancelGoal, and related logic
+// Remove includes for actionlib or FollowTrajectoryAction
+// Remove executeCurrentState logic for sending trajectory goals
 
 int main(int argc, char** argv) {
     ros::init(argc, argv, "state_machine");

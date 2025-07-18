@@ -30,9 +30,6 @@
 
 
 
-
-
-
     <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
         <param name="use_semantic_camera" value="true"/>
     </node>

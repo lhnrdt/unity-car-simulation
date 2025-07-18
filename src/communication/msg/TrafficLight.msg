@@ -1,5 +1,7 @@
-# TrafficLightState.msg
+# TrafficLight.msg
 # State of a traffic light
+bool detected
+float32 distance
 uint8 UNKNOWN=0
 uint8 RED=1
 uint8 YELLOW=2

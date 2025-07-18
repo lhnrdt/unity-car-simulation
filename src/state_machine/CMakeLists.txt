@@ -5,21 +5,12 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   std_msgs
   geometry_msgs
-  nav_msgs
-  actionlib
-  actionlib_msgs
   communication
+  message_runtime
 )
 
 catkin_package(
-  CATKIN_DEPENDS 
-    roscpp 
-    std_msgs 
-    geometry_msgs 
-    nav_msgs 
-    actionlib 
-    actionlib_msgs 
-    communication
+  CATKIN_DEPENDS roscpp std_msgs geometry_msgs communication message_runtime
 )
 
 include_directories(

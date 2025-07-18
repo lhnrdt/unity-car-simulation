@@ -9,13 +9,14 @@
 #include <opencv2/opencv.hpp>
 #include <iomanip>
 #include <sstream>
+#include "communication/TrafficLight.h"
 
 class TrafficLightDetector {
 private:
     ros::NodeHandle nh_;
     image_transport::ImageTransport it_;
     image_transport::Subscriber rgb_sub_, semantic_sub_, depth_sub_;
-    ros::Publisher state_pub_, detected_pub_, distance_pub_, new_traffic_light_pub_, image_pub_;
+    ros::Publisher traffic_light_pub_, new_traffic_light_pub_, image_pub_;
 
     bool use_semantic_camera_;
     cv::Mat current_rgb_image_, current_semantic_image_ , current_depth_image_;
@@ -46,11 +47,9 @@ public:
         rgb_sub_ = it_.subscribe("/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraLeft/image_raw", 1, &TrafficLightDetector::rgbCallback, this);
         depth_sub_ = it_.subscribe("/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw", 1, &TrafficLightDetector::depthCallback, this);
 
-        state_pub_ = nh_.advertise<std_msgs::String>("/traffic_light/state", 1);
-        detected_pub_ = nh_.advertise<std_msgs::Bool>("/traffic_light/detected", 1);
-        distance_pub_ = nh_.advertise<std_msgs::Float64>("/traffic_light/distance", 1);
-        new_traffic_light_pub_ = nh_.advertise<std_msgs::Bool>("/traffic_light/newTrafficLight", 1);
-        image_pub_ = nh_.advertise<sensor_msgs::Image>("/traffic_light/image", 1);
+        traffic_light_pub_ = nh_.advertise<communication::TrafficLight>("/perception/traffic_light", 1);
+        new_traffic_light_pub_ = nh_.advertise<std_msgs::Bool>("/perception/traffic_light/newTrafficLight", 1);
+        image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/traffic_light/image", 1);
 
         current_state_.state = 3;
         current_state_.confidence = 0.0;
@@ -123,20 +122,18 @@ public:
         cv::Mat roi = current_rgb_image_(search_region);
         determineTrafficLightState(roi);
 
-        // Publish traffic light state
-        std_msgs::String state_msg;
+        // Publish traffic light state as communication/TrafficLight
+        communication::TrafficLight tl_msg;
+        tl_msg.detected = true;
+        tl_msg.distance = last_traffic_light_distance_;
+        tl_msg.state = 3; // UNKNOWN by default
         switch (current_state_.state) {
-            case 0: state_msg.data = "RED"; break;
-            case 1: state_msg.data = "YELLOW"; break;
-            case 2: state_msg.data = "GREEN"; break;
-            default: state_msg.data = "UNKNOWN"; break;
+            case 0: tl_msg.state = communication::TrafficLight::RED; break;
+            case 1: tl_msg.state = communication::TrafficLight::YELLOW; break;
+            case 2: tl_msg.state = communication::TrafficLight::GREEN; break;
+            default: tl_msg.state = communication::TrafficLight::UNKNOWN; break;
         }
-        state_pub_.publish(state_msg);
-
-        // Publish detection status
-        std_msgs::Bool detected_msg;
-        detected_msg.data = true;
-        detected_pub_.publish(detected_msg);
+        traffic_light_pub_.publish(tl_msg);
 
         // Calculate current detection area
         int current_detection_area = search_region.width * search_region.height;
@@ -179,11 +176,6 @@ public:
         // Store distance for debug display
         last_traffic_light_distance_ = traffic_light_distance;
 
-        // Publish distance
-        std_msgs::Float64 distance_msg;
-        distance_msg.data = last_traffic_light_distance_;
-        distance_pub_.publish(distance_msg);
-        
         // Publish new traffic light detection
         std_msgs::Bool new_traffic_light_msg;
         new_traffic_light_msg.data = new_traffic_light_detected_;

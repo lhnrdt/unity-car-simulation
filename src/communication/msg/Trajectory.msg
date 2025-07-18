@@ -1,4 +1,3 @@
 # Trajectory.msg
-# Local trajectory as a sequence of poses and velocities
-geometry_msgs/PoseStamped[] poses
-float32[] velocities 
+# Local trajectory as a sequence of trajectory points (pose + velocity)
+TrajectoryPoint[] points
