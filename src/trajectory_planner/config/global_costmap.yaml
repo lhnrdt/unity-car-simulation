@@ -1,18 +1,18 @@
 global_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: 0.5 # Reduced from 1.0 Hz to 0.5 Hz
-  publish_frequency: 0.5 # Reduced from 1.0 Hz to 0.5 Hz
-  transform_tolerance: 1.0 # Added for better TF handling
-
-  # Optimize resolution for performance
-  resolution: 0.5 # Increased resolution (less detailed but faster)
+  update_frequency: 1.0
+  publish_frequency: 1.0
+  transform_tolerance: 1.0
 
   # Optimize map size
   width: 100.0 # Limit map width in meters
   height: 100.0 # Limit map height in meters
 
   footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
+  footprint_padding: 0.0
+
+  
 
   plugins:
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
@@ -21,11 +21,10 @@ global_costmap:
   static_layer:
     map_topic: /projected_map
     subscribe_to_updates: true
-    min_obstacle_height: 0.0
-    max_obstacle_height: 2.0
     # Optimize static layer performance
     track_unknown_space: true # Disable unknown space tracking for speed
     use_maximum: false # Use minimum cost for overlapping cells
 
   inflation_layer:
-    inflation_radius: 10.0
+    cost_scaling_factor: 1.0
+    inflation_radius: 3.0
