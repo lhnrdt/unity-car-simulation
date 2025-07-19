@@ -41,7 +41,7 @@
         <rosparam>
             filter_field_name: y
             filter_limit_min: -0.8
-            filter_limit_max: 1.5
+            filter_limit_max: 3.0
             filter_limit_negative: False
         </rosparam>
     </node>

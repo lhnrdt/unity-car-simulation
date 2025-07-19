@@ -5,10 +5,6 @@ global_costmap:
   publish_frequency: 1.0
   transform_tolerance: 1.0
 
-  # Optimize map size
-  width: 100.0 # Limit map width in meters
-  height: 100.0 # Limit map height in meters
-
   footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
   footprint_padding: 0.0
 
@@ -21,9 +17,8 @@ global_costmap:
   static_layer:
     map_topic: /projected_map
     subscribe_to_updates: true
-    # Optimize static layer performance
-    track_unknown_space: true # Disable unknown space tracking for speed
-    use_maximum: false # Use minimum cost for overlapping cells
+    track_unknown_space: true
+    use_maximum: false
 
   inflation_layer:
     cost_scaling_factor: 1.0
