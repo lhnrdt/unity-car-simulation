@@ -1,0 +1,33 @@
+!!python/object/new:dynamic_reconfigure.encoding.Config
+dictitems:
+  groups: !!python/object/new:dynamic_reconfigure.encoding.Config
+    dictitems:
+      groups: !!python/object/new:dynamic_reconfigure.encoding.Config
+        state: []
+      id: 0
+      kd_brake: 0.8
+      kd_steering: 0.7
+      kd_throttle: 0.5
+      ki_brake: 0.0
+      ki_steering: 0.2
+      ki_throttle: 0.001
+      kp_brake: 2.6
+      kp_steering: 2.7
+      kp_throttle: 0.6
+      name: Default
+      parameters: !!python/object/new:dynamic_reconfigure.encoding.Config
+        state: []
+      parent: 0
+      state: true
+      type: ''
+    state: []
+  kd_brake: 0.8
+  kd_steering: 0.7
+  kd_throttle: 0.5
+  ki_brake: 0.0
+  ki_steering: 0.2
+  ki_throttle: 0.001
+  kp_brake: 2.6
+  kp_steering: 2.7
+  kp_throttle: 0.6
+state: []

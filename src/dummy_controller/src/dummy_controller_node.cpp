@@ -10,12 +10,14 @@ const float wheelbase = 2.0;
 const float max_speed = 5.0;
 //const float max_steering_angle_rad = 0.5;
 const float kp_throttle = 0.75;
+const float kp_streeing = 0.5;
 const float speed_threshold = 0.05;
 
 // Global desired and current values
 float desired_speed = 0.0;
-float desired_steering_angle = 0.0;
+float desired_heading = 0.0;
 float current_speed = 0.0;
+float current_heading = 0.0;
 
 // Publisher
 ros::Publisher control_pub;
@@ -23,20 +25,31 @@ ros::Publisher control_pub;
 // --- /cmd_vel callback ---
 void cmdVelCallback(const geometry_msgs::Twist::ConstPtr& msg) {
     desired_speed = msg->linear.x;
-    desired_steering_angle = msg->angular.z;
+    desired_heading = msg->angular.z;
 }
 
 // --- Odometry callback ---
 void odomCallback(const geometry_msgs::TwistStamped::ConstPtr& msg) {
     current_speed = msg->twist.linear.x;
+    current_heading = msg->twist.angular.z;
 }
 
 // --- Control loop ---
 void controlLoop(const ros::TimerEvent&) {
     simulation::VehicleControl control;
-
+    
+    float steering_error = desired_heading - current_heading;
     // --- Use steering angle directly ---
-    //control.Steering = -desired_steering_angle;
+    if (current_heading < desired_heading){ // turn right
+        control.Steering = (kp_streeing * steering_error);
+    }
+    else if (current_heading > desired_heading){ // turn left
+        control.Steering = -kp_streeing * steering_error;
+    }
+    else{
+        control.Steering = 0.0;
+    }
+        
 
     // --- Throttle/Brake Logic ---
     float speed_error = desired_speed - current_speed;
@@ -65,8 +78,8 @@ void controlLoop(const ros::TimerEvent&) {
     // Debug logging
     ROS_INFO("Throttle: %.2f | Brake: %.2f | Steering: %.2f",
              control.Throttle, control.Brake, control.Steering);
-    ROS_INFO("Desired Speed: %.3f | Steering Angle (rad): %.3f",
-             desired_speed, desired_steering_angle);
+    // ROS_INFO("Desired Speed: %.3f | Steering Angle (rad): %.3f",
+    //          desired_speed, desired_steering_angle);
 
     control_pub.publish(control);
 }
