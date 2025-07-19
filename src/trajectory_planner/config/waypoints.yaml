@@ -1,11 +1,11 @@
 waypoints:
   - [-62.8, -12.3] # start
-  - [-39.8, 29.5] # up left  # [-62.8, 52.5]
+  - [-56, 45.8] # up left  # [-62.8, 52.5]
   - [46.0, 52.5] # up mid-left
   - [122.4, 52.5] # up mid-right
   - [122.4, 3.4] # down mid-right
   - [229.3, 3.4] # down right
-  - [206.3, 29.5] # up right  # [229.3, 52.5]
+  - [222.5, 45.8] # up right  # [229.3, 52.5]
   - [122.4, 52.5] # up mid-right
   - [46.0, 52.5] # up mid-left
   - [46.0, 3.4] # down mid-left
