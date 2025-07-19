@@ -26,7 +26,7 @@ ros::Publisher control_pub;
 
 // --- PID Gains for Throttle ---
 float kp_throttle = 0.6;
-float ki_throttle = 0.001;
+float ki_throttle = 0.0;
 float kd_throttle = 0.5;
 
 float integral_throttle = 0.0; // intial throttle condition
@@ -103,7 +103,7 @@ float steeringRight(double heading_error) {
     prev_steering_error = heading_error;
 
     float strength = kp_steering * heading_error + ki_steering * integral_steering + kd_steering * derivative;
-    return strength;  // -1 = right, +1 = left
+    return +strength;  // -1 = right, +1 = left
 }
 
 // --- Callback: cmd_vel ---
@@ -187,38 +187,64 @@ void controlLoop(const ros::TimerEvent&) {
     //     control.Brake = computeBrake(-speed_error);
     // }
 
-    if (std::abs(current_speed) < speed_threshold || std::abs(desired_speed) < speed_threshold) {
-        // Full stop
-        control.Throttle = 0.0;
+    // if (std::abs(current_speed) < speed_threshold && std::abs(desired_speed) < speed_threshold) {
+    //     // Full stop
+    //     control.Throttle = 0.0;
+    //     control.Brake = 1.0;
+    // }
+    // else if (desired_speed >= 0) {
+    //     // Moving forward
+    //     if (current_speed < desired_speed) {
+    //         control.Throttle = computeThrottle(speed_error);
+    //         control.Brake = 0.0;
+    //     } else {
+    //         control.Throttle = 0.0;
+    //         control.Brake = computeBrake(-speed_error);  // Apply brake to slow down
+    //     }
+    // }
+    // else if (desired_speed < 0) {
+    //     // Moving in reverse
+    //     if (current_speed > desired_speed) {
+    //         control.Throttle = -computeThrottle(speed_error);  // negative throttle for reverse
+    //         control.Brake = 0.0;
+    //     } else {
+    //         control.Throttle = 0.0;
+    //         control.Brake = computeBrake(speed_error);  // Apply brake if too fast in reverse
+    //     }
+    // }
+    if (std::abs(desired_speed) < speed_threshold) {
+        // Desired to stop, apply brake if still moving
+        control.Throttle = -computeThrottle(speed_error);
+        //control.Brake = computeBrake(current_speed);
         control.Brake = 1.0;
     }
-    else if (desired_speed >= 0) {
+    else if (desired_speed > 0) {
         // Moving forward
         if (current_speed < desired_speed) {
             control.Throttle = computeThrottle(speed_error);
             control.Brake = 0.0;
         } else {
             control.Throttle = 0.0;
-            control.Brake = computeBrake(-speed_error);  // Apply brake to slow down
+            control.Brake = computeBrake(current_speed - desired_speed);
         }
     }
-    else if (desired_speed < 0) {
+    else {
         // Moving in reverse
         if (current_speed > desired_speed) {
-            control.Throttle = -computeThrottle(speed_error);  // negative throttle for reverse
+            control.Throttle = -computeThrottle(speed_error);  // Reverse throttle
             control.Brake = 0.0;
         } else {
             control.Throttle = 0.0;
-            control.Brake = computeBrake(speed_error);  // Apply brake if too fast in reverse
+            control.Brake = computeBrake(desired_speed - current_speed);
         }
     }
 
     control.Reserved = 0.0f;
 
-    // ROS_INFO("Throttle: %.2f | Brake: %.2f | Steering: %.2f",
-    //          control.Throttle, control.Brake, control.Steering);
-    // ROS_INFO("Ref Speed: %.2f | Cur Speed: %.2f | Err: %.2f",
-    //          desired_speed, current_speed, speed_error);
+    ROS_INFO("Throttle: %.2f | Brake: %.2f | Steering: %.2f",
+             control.Throttle, control.Brake, control.Steering);
+    ROS_INFO("Ref Speed: %.2f | Cur Speed: %.2f | Err: %.2f",
+             desired_speed, current_speed, speed_error);
 
     control_pub.publish(control);
 }
