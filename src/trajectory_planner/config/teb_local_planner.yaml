@@ -11,11 +11,11 @@ TebLocalPlannerROS:
   global_plan_viapoint_sep: 0.5
 
   # Robot
-  max_vel_x: 50.0
-  max_vel_x_backwards: 25.0
-  max_vel_theta: 35.0
-  acc_lim_x: 40.0
-  acc_lim_theta: 35.0
+  max_vel_x: 9.0
+  max_vel_x_backwards: 9.0
+  max_vel_theta: 5.0 # 45.0
+  acc_lim_x: 5.5
+  acc_lim_theta: 20.0
   min_turning_radius: 20.0
 
   # Car-like robot
@@ -34,6 +34,68 @@ TebLocalPlannerROS:
     type: "polygon"
     vertices: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
   inflation_dist: 1.0
+  include_costmap_obstacles: true
+  costmap_obstacles_behind_robot_dist: 1.0
+  obstacle_poses_affected: 15
+
+  # Optimization
+  no_inner_iterations: 3
+  no_outer_iterations: 2
+  optimization_activate: true
+  optimization_verbose: false
+  # Additional performance parameters
+  max_iterations: 100  # Limit maximum iterations
+  max_iterations_inner: 50  # Limit inner iterations
+  enable_feedback: false  # Disable feedback for better performance
+
+  # Visualization
+  publish_feedback: true
+
+  # Costmap converter
+  costmap_converter_plugin: "costmap_converter::CostmapToPolygonsDBSMCCH"
+  costmap_converter_spin_thread: true
+  costmap_converter_rate: 5.0
+
+  costmap_converter/CostmapToPolygonsDBSMCCH:
+    cluster_max_distance: 1.8
+    cluster_min_pts: 2
+    cluster_max_pts: 200
+TebLocalPlannerROS:
+  odom_topic: odom
+  map_frame: world
+  robot_base_frame: OurCar/INS
+
+  # Trajectory
+  teb_autosize: true
+  dt_ref: 0.6
+  dt_hysteresis: 0.05
+  max_global_plan_lookahead_dist: 10.0
+  global_plan_viapoint_sep: 0.5
+
+  # Robot
+  max_vel_x: 2.0
+  max_vel_x_backwards: 1.0
+  max_vel_theta: 2.0
+  acc_lim_x: 1.5
+  acc_lim_theta: 3.0
+  min_turning_radius: 15.0
+
+  # Car-like robot
+  carlike: true
+  wheelbase: 2.0
+  cmd_angle_instead_rotvel: true
+
+  # Goal tolerances
+  xy_goal_tolerance: 1.0
+  yaw_goal_tolerance: 0.2
+  free_goal_vel: true
+
+  # Obstacles
+  min_obstacle_dist: 1.1
+  footprint_model:
+    type: "polygon"
+    vertices: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
+  inflation_dist: 3.0
   include_costmap_obstacles: true
   costmap_obstacles_behind_robot_dist: 1.0
   obstacle_poses_affected: 15
