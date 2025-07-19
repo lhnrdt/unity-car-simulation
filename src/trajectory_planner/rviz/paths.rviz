@@ -4,7 +4,7 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
-        - /Global Costmap1/Status1
+        - /Global Costmap1
       Splitter Ratio: 0.5403376817703247
     Tree Height: 672
   - Class: rviz/Selection
@@ -274,15 +274,15 @@ Visualization Manager:
       Class: rviz/Map
       Color Scheme: map
       Draw Behind: false
-      Enabled: true
+      Enabled: false
       Name: Octomap projection
       Topic: /projected_map
       Unreliable: false
       Use Timestamp: false
-      Value: true
+      Value: false
     - Alpha: 0.699999988079071
       Class: rviz/Map
-      Color Scheme: costmap
+      Color Scheme: map
       Draw Behind: false
       Enabled: true
       Name: Global Costmap
@@ -435,13 +435,7 @@ Visualization Manager:
       Marker Topic: /move_base/TebLocalPlannerROS/teb_markers
       Name: Local Obstacles
       Namespaces:
-        InfeasibleRobotPoses: true
-        LineObstacles: true
-        PointObstacles: true
-        PolyObstacles: true
-        RobotFootprintModel: true
-        TebContainer: true
-        ViaPoints: true
+        {}
       Queue Size: 100
       Value: true
     - Alpha: 1
@@ -511,7 +505,7 @@ Visualization Manager:
   Value: true
   Views:
     Current:
-      Angle: 1.1200000047683716
+      Angle: 0
       Class: rviz/TopDownOrtho
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
@@ -521,10 +515,10 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Scale: 4.979328632354736
+      Scale: 10
       Target Frame: OurCar/Center
-      X: -2.5953025817871094
-      Y: 4.846949100494385
+      X: 0
+      Y: 0
     Saved:
       - Class: rviz/Orbit
         Distance: 24.759632110595703
