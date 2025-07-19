@@ -7,33 +7,33 @@ TebLocalPlannerROS:
   teb_autosize: true
   dt_ref: 0.6
   dt_hysteresis: 0.05
-  max_global_plan_lookahead_dist: 10.0
+  max_global_plan_lookahead_dist: 20.0
   global_plan_viapoint_sep: 0.5
 
   # Robot
   max_vel_x: 50.0
-  max_vel_x_backwards: 10.0
-  max_vel_theta: 5.0
-  acc_lim_x: 2.0
-  acc_lim_theta: 1.0
-  min_turning_radius: 15.0
+  max_vel_x_backwards: 25.0
+  max_vel_theta: 35.0
+  acc_lim_x: 40.0
+  acc_lim_theta: 35.0
+  min_turning_radius: 20.0
 
   # Car-like robot
   carlike: true
-  wheelbase: 2.0
+  wheelbase: 2.63
   cmd_angle_instead_rotvel: true
 
   # Goal tolerances
   xy_goal_tolerance: 1.0
   yaw_goal_tolerance: 0.5
-  free_goal_vel: true
+  free_goal_vel: false
 
   # Obstacles
-  min_obstacle_dist: 1.1
+  min_obstacle_dist: 2.0
   footprint_model:
     type: "polygon"
     vertices: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
-  inflation_dist: 3.0
+  inflation_dist: 1.0
   include_costmap_obstacles: true
   costmap_obstacles_behind_robot_dist: 1.0
   obstacle_poses_affected: 15
