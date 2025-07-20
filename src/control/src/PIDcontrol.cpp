@@ -46,15 +46,14 @@ class PIDControllerNode {
     return 0.0;
   }
 
-  double computeSteering(double desired_steering, double actual_heading, double actual_speed, double dt) {
+  double computeSteering(double angular_vel_error, double actual_heading, double actual_speed, double dt) {
     // PID on heading error (desired - current)
 
     // Clamp to -100..100 (assume PID output is already in correct range)
-    double steering = std::max(-100.0, std::min(100.0, 100.0 * -desired_steering));
+    double steering = steering_pid_.compute(0.0, angular_vel_error, dt);
+    
+    steering = std::max(-100.0, std::min(100.0, 100.0 * -angular_vel_error));
 
-    // if (actual_speed > 0.0) {
-    //   steering = -steering;  // Reverse steering direction if moving backwards
-    // }
     return steering;
   }
   tf::TransformListener tf_listener_;
