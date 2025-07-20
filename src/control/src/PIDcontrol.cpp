@@ -20,26 +20,28 @@ class PIDControllerNode {
     tf::Quaternion q(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
     return tf::getYaw(q);
   }
+
   double computeThrottle(double desired_speed, double actual_speed, double dt) {
-    double speed_error = desired_speed - actual_speed;
-    if (speed_error > 0.0) {
-      // Need to accelerate (forward or backward)
-      double throttle = throttle_pid_.compute(desired_speed, actual_speed, dt);
-      // Allow negative throttle for reverse
-      if (desired_speed < 0.0) {
-        throttle = -std::abs(throttle_pid_.compute(desired_speed, actual_speed, dt));
+    // Use throttle for both forward and reverse
+    if (std::abs(desired_speed) > 1e-3) {
+      // If actual speed is less than desired in the same direction, or moving in the wrong direction
+      if ((desired_speed > 0 && actual_speed < desired_speed) || (desired_speed < 0 && actual_speed > desired_speed)) {
+        double throttle = throttle_pid_.compute(desired_speed, actual_speed, dt);
+        // Clamp and scale to -100..100
+        throttle = std::max(-100.0, std::min(100.0, throttle * 100.0));
+        return throttle;
       }
-      return std::max(-1.0, std::min(1.0, throttle));
     }
     return 0.0;
   }
 
   double computeBrake(double desired_speed, double actual_speed, double dt) {
-    double speed_error = desired_speed - actual_speed;
-    if (speed_error < 0.0) {
-      // Need to decelerate (apply brake)
-      double brake = brake_pid_.compute(-speed_error, 0.0, dt);  // Use error magnitude for brake
-      return std::max(0.0, std::min(1.0, brake));
+    // Apply brake if we are going faster than desired in the same direction,
+    // or if we are moving in the opposite direction of the desired speed
+    if ((desired_speed >= 0 && actual_speed > desired_speed) || (desired_speed < 0 && actual_speed < desired_speed)) {
+      double brake = brake_pid_.compute(std::abs(actual_speed - desired_speed), 0.0, dt);
+      brake = std::max(0.0, std::min(100.0, brake * 100.0));
+      return brake;
     }
     return 0.0;
   }
@@ -63,7 +65,7 @@ class PIDControllerNode {
     pnh_.param("controller_rate", controller_rate_, 20.0);
 
     // Publisher (must be before timer)
-    control_pub_ = nh_.advertise<simulation::VehicleControl>("/car_command_dummy", 1);
+    control_pub_ = nh_.advertise<simulation::VehicleControl>("/car_command", 1);
 
     // Subscribers
     cmd_vel_sub_ = nh_.subscribe("/cmd_vel", 1, &PIDControllerNode::cmdVelCallback, this);
@@ -90,8 +92,19 @@ class PIDControllerNode {
   }
 
   void twistCallback(const geometry_msgs::TwistStamped::ConstPtr& msg) {
-    // Store current velocity
+    // Store current velocity (in world frame)
     last_twist_ = *msg;
+    // Compute speed in OurCar/INS (local) frame
+    if (last_pose_.header.stamp != ros::Time(0)) {
+      // Get yaw from pose
+      double yaw = getYawFromPose(last_pose_.pose);
+      double vx_world = msg->twist.linear.x;
+      double vy_world = msg->twist.linear.y;
+      // Transform world velocity to local frame
+      double vx_local =  std::cos(-yaw) * vx_world - std::sin(-yaw) * vy_world;
+      // Overwrite last_twist_.twist.linear.x with local x velocity
+      last_twist_.twist.linear.x = vx_local;
+    }
     // No longer call computeAndPublishControl here; timer will handle it
   }
 
@@ -114,6 +127,11 @@ class PIDControllerNode {
     double throttle = computeThrottle(desired_speed, actual_speed, dt);
     double brake = computeBrake(desired_speed, actual_speed, dt);
     double steering = computeSteering();
+
+    // // Ensure mutual exclusivity: if brake is pressed, release throttle
+    // if (brake > 1e-3) {
+    //   throttle = 0.0;
+    // }
 
     ctrl_msg.Throttle = static_cast<float>(throttle);
     ctrl_msg.Brake = static_cast<float>(brake);
