@@ -14,12 +14,13 @@ TebLocalPlannerROS:
   # Robot
 
   # Velocity [m/s]
-  max_vel_x: 1.5
-  max_vel_x_backwards: 1.0
-  acc_lim_x: 1.0
+  max_vel_x: 20.0 #1.0
+  max_vel_x_backwards: 7.0 #1.0
+  acc_lim_x: 8.0
+
 
   # Turning [rad/s]
-  max_vel_theta: 1.0
+  max_vel_theta: 6.0
   acc_lim_theta: 25.0
 
   min_turning_radius: 6.0

@@ -52,7 +52,7 @@ class PIDControllerNode {
     // Clamp to -100..100 (assume PID output is already in correct range)
     double steering = steering_pid_.compute(0.0, angular_vel_error, dt);
     
-    steering = std::max(-100.0, std::min(100.0, 100.0 * -angular_vel_error));
+    //steering = std::max(-100.0, std::min(100.0, 100.0 * -angular_vel_error));
 
     return steering;
   }
