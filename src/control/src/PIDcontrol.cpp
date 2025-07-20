@@ -46,9 +46,16 @@ class PIDControllerNode {
     return 0.0;
   }
 
-  double computeSteering() {
-    // TODO: Implement steering control logic
-    return 0.0;
+  double computeSteering(double desired_steering, double actual_heading, double actual_speed, double dt) {
+    // PID on heading error (desired - current)
+
+    // Clamp to -100..100 (assume PID output is already in correct range)
+    double steering = std::max(-100.0, std::min(100.0, 100.0 * -desired_steering));
+
+    // if (actual_speed > 0.0) {
+    //   steering = -steering;  // Reverse steering direction if moving backwards
+    // }
+    return steering;
   }
   tf::TransformListener tf_listener_;
 
@@ -101,11 +108,10 @@ class PIDControllerNode {
       double vx_world = msg->twist.linear.x;
       double vy_world = msg->twist.linear.y;
       // Transform world velocity to local frame
-      double vx_local =  std::cos(-yaw) * vx_world - std::sin(-yaw) * vy_world;
+      double vx_local = std::cos(-yaw) * vx_world - std::sin(-yaw) * vy_world;
       // Overwrite last_twist_.twist.linear.x with local x velocity
       last_twist_.twist.linear.x = vx_local;
     }
-    // No longer call computeAndPublishControl here; timer will handle it
   }
 
   void timerCallback(const ros::TimerEvent&) { computeAndPublishControl(); }
@@ -118,48 +124,66 @@ class PIDControllerNode {
     // Optionally update output limits here
   }
 
-  simulation::VehicleControl computeControlMsg() {
+  struct ControlComputation {
     simulation::VehicleControl ctrl_msg;
-    double desired_speed = last_cmd_vel_.linear.x;
-    double actual_speed = last_twist_.twist.linear.x;
+    double desired_speed;
+    double actual_speed;
+    double speed_error;
+    double desired_heading;
+    double actual_heading;
+    double heading_error;
+    double throttle;
+    double brake;
+    double steering;
+  };
+
+  ControlComputation computeControlMsg() {
+    ControlComputation result;
+    result.desired_speed = last_cmd_vel_.linear.x;
+    result.actual_speed = last_twist_.twist.linear.x;
+    result.speed_error = result.desired_speed - result.actual_speed;
     double dt = 1.0 / controller_rate_;
 
-    double throttle = computeThrottle(desired_speed, actual_speed, dt);
-    double brake = computeBrake(desired_speed, actual_speed, dt);
-    double steering = computeSteering();
+    result.desired_heading = last_cmd_vel_.angular.z;
+    result.actual_heading = getYawFromPose(last_pose_.pose);
+    result.heading_error = result.desired_heading - result.actual_heading;
+    while (result.heading_error > M_PI)
+      result.heading_error -= 2 * M_PI;
+    while (result.heading_error < -M_PI)
+      result.heading_error += 2 * M_PI;
+
+    result.throttle = computeThrottle(result.desired_speed, result.actual_speed, dt);
+    result.brake = computeBrake(result.desired_speed, result.actual_speed, dt);
+    result.steering = computeSteering(result.desired_heading, result.actual_heading, result.desired_speed, dt);
 
     // // Ensure mutual exclusivity: if brake is pressed, release throttle
-    // if (brake > 1e-3) {
-    //   throttle = 0.0;
+    // if (result.brake > 1e-3) {
+    //   result.throttle = 0.0;
     // }
 
-    ctrl_msg.Throttle = static_cast<float>(throttle);
-    ctrl_msg.Brake = static_cast<float>(brake);
-    ctrl_msg.Steering = static_cast<float>(steering);
-    ctrl_msg.Reserved = 0.0f;
-    return ctrl_msg;
+    result.ctrl_msg.Throttle = static_cast<float>(result.throttle);
+    result.ctrl_msg.Brake = static_cast<float>(result.brake);
+    result.ctrl_msg.Steering = static_cast<float>(result.steering);
+    result.ctrl_msg.Reserved = 0.0f;
+    return result;
   }
 
-  void publishControlMsg(const simulation::VehicleControl& ctrl_msg) {
-    // Print formatted controller output
-    double desired_speed = last_cmd_vel_.linear.x;
-    double current_speed = last_twist_.twist.linear.x;
-    double speed_error = desired_speed - current_speed;
-    double ref_heading = last_cmd_vel_.angular.z;
-    double cur_heading = getYawFromPose(last_pose_.pose);
+  void publishControlMsg(const ControlComputation& cc) {
+    // Print formatted controller output using precomputed values
     ROS_INFO("================ Controller Output ================");
-    ROS_INFO("  Throttle: %7.3f", ctrl_msg.Throttle);
-    ROS_INFO("  Brake:    %7.3f", ctrl_msg.Brake);
-    ROS_INFO("  Steering: %7.3f", ctrl_msg.Steering);
-    ROS_INFO("  Ref Speed: %7.3f | Cur Speed: %7.3f | Error: %7.3f", desired_speed, current_speed, speed_error);
-    ROS_INFO("  Ref Heading: %7.3f | Cur Heading: %7.3f", ref_heading, cur_heading);
+    ROS_INFO("  Throttle: %7.3f", cc.throttle);
+    ROS_INFO("  Brake:    %7.3f", cc.brake);
+    ROS_INFO("  Steering: %7.3f", cc.steering);
+    ROS_INFO("  Ref Speed: %7.3f | Cur Speed: %7.3f | Error: %7.3f", cc.desired_speed, cc.actual_speed, cc.speed_error);
+    ROS_INFO("  Ref Heading: %7.3f | Cur Heading: %7.3f | Heading Error: %7.3f", cc.desired_heading, cc.actual_heading,
+             cc.heading_error);
     ROS_INFO("===================================================");
-    control_pub_.publish(ctrl_msg);
+    control_pub_.publish(cc.ctrl_msg);
   }
 
   void computeAndPublishControl() {
-    simulation::VehicleControl ctrl_msg = computeControlMsg();
-    publishControlMsg(ctrl_msg);
+    ControlComputation cc = computeControlMsg();
+    publishControlMsg(cc);
   }
 
  private:

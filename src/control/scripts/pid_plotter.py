@@ -38,8 +38,9 @@ def car_command_callback(msg):
 
 
 def cmd_vel_callback(msg):
-    global ref_speed
+    global ref_speed, ref_heading
     ref_speed = msg.linear.x
+    ref_heading = msg.angular.z
 
 
 def twist_callback(msg):
@@ -66,21 +67,6 @@ def pose_callback(msg):
     import tf.transformations as tft
     euler = tft.euler_from_quaternion([orientation.x, orientation.y, orientation.z, orientation.w])
     act_heading = euler[2]  # yaw
-
-
-def local_plan_callback(msg):
-    global ref_heading
-    if not msg.poses:
-        return
-
-    # Choose a lookahead point (e.g., 5th one)
-    lookahead_idx = min(5, len(msg.poses) - 1)
-    target = msg.poses[lookahead_idx].pose.position
-    current = msg.poses[0].pose.position
-
-    dx = target.x - current.x
-    dy = target.y - current.y
-    ref_heading = math.atan2(dy, dx)
 
 
 def update_plot(event):
@@ -110,32 +96,61 @@ def update_plot(event):
         steering_history = steering_history[-200:]
 
     plt.clf()
-    plt.subplot(3, 1, 1)
-    plt.title("Speed Tracking")
-    plt.plot(time_history, ref_speed_history, label="Ref Speed", color="blue")
-    plt.plot(time_history, act_speed_history, label="Actual Speed", color="red")
-    plt.ylabel("Speed (m/s)")
-    plt.legend()
-    plt.grid(True)
+    # Speed Tracking
+    ax1 = plt.subplot2grid((4, 3), (0, 0), colspan=3)
+    ax1.set_title("Speed Tracking")
+    ax1.plot(time_history, ref_speed_history, label="Ref Speed", color="blue")
+    ax1.plot(time_history, act_speed_history, label="Actual Speed", color="red")
+    ax1.set_ylabel("Speed (m/s)")
+    ax1.legend()
+    ax1.grid(True)
 
-    plt.subplot(3, 1, 2)
-    plt.title("Steering (Heading) Tracking")
-    plt.plot(time_history, ref_steering_history, label="Ref Heading", color="blue")
-    plt.plot(time_history, act_heading_history, label="Actual Heading", color="red")
-    plt.ylabel("Yaw (rad)")
-    plt.xlabel("")
-    plt.legend()
-    plt.grid(True)
+    # Heading Tracking
+    ax2 = plt.subplot2grid((4, 3), (1, 0), colspan=2)
+    ax2.set_title("Steering (Heading) Tracking")
+    ax2.plot(time_history, ref_steering_history, label="Ref Heading", color="blue")
+    ax2.plot(time_history, act_heading_history, label="Actual Heading", color="red")
+    ax2.set_ylabel("Yaw (rad)")
+    ax2.legend()
+    ax2.grid(True)
 
-    plt.subplot(3, 1, 3)
-    plt.title("Control Inputs")
-    plt.plot(time_history, throttle_history, label="Throttle", color="green")
-    plt.plot(time_history, brake_history, label="Brake", color="orange")
-    plt.plot(time_history, steering_history, label="Steering", color="purple")
-    plt.ylabel("Input Value")
-    plt.xlabel("Time (s)")
-    plt.legend()
-    plt.grid(True)
+    # Arrow indicators for heading (right of heading plot)
+    ax_arrow = plt.subplot2grid((4, 3), (1, 2), rowspan=2)
+    ax_arrow.set_title("Heading Arrows")
+    ax_arrow.set_xlim(-1, 1)
+    ax_arrow.set_ylim(-1, 1)
+    ax_arrow.set_xticks([])
+    ax_arrow.set_yticks([])
+    # Draw desired heading (blue) and actual heading (red)
+    arrow_len = 0.8
+    # Desired
+    dx_ref = arrow_len * math.cos(ref_heading)
+    dy_ref = arrow_len * math.sin(ref_heading)
+    ax_arrow.arrow(0, 0, dx_ref, dy_ref, head_width=0.15, head_length=0.2, fc='blue', ec='blue', label='Ref')
+    # Actual
+    dx_act = arrow_len * math.cos(act_heading)
+    dy_act = arrow_len * math.sin(act_heading)
+    ax_arrow.arrow(0, 0, dx_act, dy_act, head_width=0.15, head_length=0.2, fc='red', ec='red', label='Actual')
+    ax_arrow.legend(["Ref", "Actual"], loc="upper right")
+    ax_arrow.set_aspect('equal')
+
+    # Control Inputs
+    ax3 = plt.subplot2grid((4, 3), (2, 0), colspan=2)
+    ax3.set_title("Control Inputs")
+    ax3.plot(time_history, throttle_history, label="Throttle", color="green")
+    ax3.plot(time_history, brake_history, label="Brake", color="orange")
+    ax3.set_ylabel("Input Value")
+    ax3.legend()
+    ax3.grid(True)
+
+    # Steering Input (separate plot)
+    ax4 = plt.subplot2grid((4, 3), (3, 0), colspan=3)
+    ax4.set_title("Steering Input")
+    ax4.plot(time_history, steering_history, label="Steering", color="purple")
+    ax4.set_ylabel("Steering")
+    ax4.set_xlabel("Time (s)")
+    ax4.legend()
+    ax4.grid(True)
 
     plt.tight_layout()
     plt.pause(0.001)
@@ -147,7 +162,6 @@ if __name__ == '__main__':
     rospy.Subscriber("/cmd_vel", Twist, cmd_vel_callback)
     rospy.Subscriber("/Unity_ROS_message_Rx/OurCar/CoM/twist", TwistStamped, twist_callback)
     rospy.Subscriber("/Unity_ROS_message_Rx/OurCar/CoM/pose", PoseStamped, pose_callback)
-    rospy.Subscriber("/move_base/TebLocalPlannerROS/local_plan", Path, local_plan_callback)
     rospy.Subscriber("/car_command", VehicleControl, car_command_callback)
 
     plt.ion()

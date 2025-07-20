@@ -36,7 +36,14 @@ double PID::compute(double setpoint, double measurement, double dt) {
     prev_error_ = error;
     first_run_ = false;
   }
-  integral_ += error * dt;
+  // Update integral with safety check
+  double integral_candidate = integral_ + error * dt;
+  if (std::isnan(integral_candidate) || std::isinf(integral_candidate)) {
+    ROS_WARN("PID: Integral term became NaN or Inf! Resetting integral. error=%.3f, dt=%.3f", error, dt);
+    integral_ = 0.0;
+  } else {
+    integral_ = integral_candidate;
+  }
   double derivative = (dt > 0.0) ? (error - prev_error_) / dt : 0.0;
   double output = kp_ * error + ki_ * integral_ + kd_ * derivative;
   output = std::max(min_output_, std::min(max_output_, output));
