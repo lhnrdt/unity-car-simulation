@@ -63,15 +63,14 @@ class PIDControllerNode {
     pnh_.param("controller_rate", controller_rate_, 20.0);
 
     // Publisher (must be before timer)
-    control_pub_ = nh_.advertise<simulation::VehicleControl>("/car_command", 1);
+    control_pub_ = nh_.advertise<simulation::VehicleControl>("/car_command_dummy", 1);
 
     // Subscribers
     cmd_vel_sub_ = nh_.subscribe("/cmd_vel", 1, &PIDControllerNode::cmdVelCallback, this);
     pose_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1, &PIDControllerNode::poseCallback, this);
     twist_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/twist", 1, &PIDControllerNode::twistCallback, this);
 
-    // Timer for control loop (must be after publisher)st.linear.x;
-    double dt = 1.0 / controller_rate_;
+    // Timer for control loop (must be after publisher)
     control_timer_ = nh_.createTimer(ros::Duration(1.0 / controller_rate_), &PIDControllerNode::timerCallback, this);
 
     // Dynamic reconfigure
@@ -136,9 +135,7 @@ class PIDControllerNode {
     ROS_INFO("  Steering: %7.3f", ctrl_msg.Steering);
     ROS_INFO("  Ref Speed: %7.3f | Cur Speed: %7.3f | Error: %7.3f", desired_speed, current_speed, speed_error);
     ROS_INFO("  Ref Heading: %7.3f | Cur Heading: %7.3f", ref_heading, cur_heading);
-    ROS_INFO("==============================================
-    // Parameters
-    pnh_.param("controller_rate", controller_rate_, 20.=====");
+    ROS_INFO("===================================================");
     control_pub_.publish(ctrl_msg);
   }
 
