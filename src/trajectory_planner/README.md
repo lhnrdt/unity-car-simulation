@@ -18,3 +18,8 @@ If the performance is too slow, decrease the map resolution
 use "2D Nav Goal" and click-drag on the map to create a new goal pose for the planner
 
 info: the vehicle needs to move forward slightly to be within the bounds of the global map, or you will get errors
+
+OR: run waypoint_publisher_node to publish a series of waypoints for the vehicle to follow
+
+# Controller
+You can start the controller_1 node to control the vehicle
