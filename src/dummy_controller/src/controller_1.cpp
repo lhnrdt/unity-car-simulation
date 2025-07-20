@@ -240,8 +240,12 @@ void controlLoop(const ros::TimerEvent&) {
 
   control.Reserved = 0.0f;
 
-  ROS_INFO("Throttle: %.2f | Brake: %.2f | Steering: %.2f", control.Throttle, control.Brake, control.Steering);
-  ROS_INFO("Ref Speed: %.2f | Cur Speed: %.2f | Err: %.2f", desired_speed, current_speed, speed_error);
+  ROS_INFO("================ Controller Output ================");
+  ROS_INFO("  Throttle: %7.3f", control.Throttle);
+  ROS_INFO("  Brake:    %7.3f", control.Brake);
+  ROS_INFO("  Steering: %7.3f", control.Steering);
+  ROS_INFO("  Ref Speed: %7.3f | Cur Speed: %7.3f | Error: %7.3f", desired_speed, current_speed, speed_error);
+  ROS_INFO("===================================================");
 
   control_pub.publish(control);
 }
