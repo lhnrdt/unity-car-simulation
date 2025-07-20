@@ -129,7 +129,7 @@ class PIDControllerNode {
     double desired_speed;
     double actual_speed;
     double speed_error;
-    double desired_heading;
+    double desired_angular_vel;
     double actual_heading;
     double heading_error;
     double throttle;
@@ -144,9 +144,9 @@ class PIDControllerNode {
     result.speed_error = result.desired_speed - result.actual_speed;
     double dt = 1.0 / controller_rate_;
 
-    result.desired_heading = last_cmd_vel_.angular.z;
+    result.desired_angular_vel = last_cmd_vel_.angular.z;
     result.actual_heading = getYawFromPose(last_pose_.pose);
-    result.heading_error = result.desired_heading - result.actual_heading;
+    result.heading_error = result.desired_angular_vel - result.actual_heading;
     while (result.heading_error > M_PI)
       result.heading_error -= 2 * M_PI;
     while (result.heading_error < -M_PI)
@@ -154,7 +154,7 @@ class PIDControllerNode {
 
     result.throttle = computeThrottle(result.desired_speed, result.actual_speed, dt);
     result.brake = computeBrake(result.desired_speed, result.actual_speed, dt);
-    result.steering = computeSteering(result.desired_heading, result.actual_heading, result.desired_speed, dt);
+    result.steering = computeSteering(result.desired_angular_vel, result.actual_heading, result.desired_speed, dt);
 
     // // Ensure mutual exclusivity: if brake is pressed, release throttle
     // if (result.brake > 1e-3) {
@@ -175,7 +175,7 @@ class PIDControllerNode {
     ROS_INFO("  Brake:    %7.3f", cc.brake);
     ROS_INFO("  Steering: %7.3f", cc.steering);
     ROS_INFO("  Ref Speed: %7.3f | Cur Speed: %7.3f | Error: %7.3f", cc.desired_speed, cc.actual_speed, cc.speed_error);
-    ROS_INFO("  Ref Heading: %7.3f | Cur Heading: %7.3f | Heading Error: %7.3f", cc.desired_heading, cc.actual_heading,
+    ROS_INFO("  Ref Heading: %7.3f | Cur Heading: %7.3f | Heading Error: %7.3f", cc.desired_angular_vel, cc.actual_heading,
              cc.heading_error);
     ROS_INFO("===================================================");
     control_pub_.publish(cc.ctrl_msg);
