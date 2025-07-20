@@ -6,12 +6,15 @@ TebLocalPlannerROS:
   # Trajectory
   teb_autosize: true
   dt_ref: 0.3
-  dt_hysteresis: 0.03
+  dt_hysteresis: 0.1
+  max_global_plan_lookahead_dist: 60.0
+  force_reinit_new_goal_dist: 7.0
+  force_reinit_goal_angular: 2.5
 
   # Robot
 
   # Velocity [m/s]
-  max_vel_x: 2.0
+  max_vel_x: 1.5
   max_vel_x_backwards: 1.0
   acc_lim_x: 1.0
 
@@ -19,7 +22,7 @@ TebLocalPlannerROS:
   max_vel_theta: 1.0
   acc_lim_theta: 25.0
 
-  min_turning_radius: 5.0
+  min_turning_radius: 6.0
 
   # Car-like robot
   carlike: true
@@ -27,8 +30,8 @@ TebLocalPlannerROS:
   cmd_angle_instead_rotvel: true
 
   # Goal tolerances
-  xy_goal_tolerance: 1.0
-  yaw_goal_tolerance: 0.5
+  xy_goal_tolerance: 5.0
+  yaw_goal_tolerance: 1.0
   free_goal_vel: false
 
   # Obstacles
@@ -46,9 +49,9 @@ TebLocalPlannerROS:
   weight_acc_lim_x: 1.0
   weight_acc_lim_theta: 1.0
   weight_kinematics_nh: 1000.0
-  weight_kinematics_forward_drive: 50.0
+  weight_kinematics_forward_drive: 240.0
   weight_kinematics_turning_radius: 250.0
-  weight_optimaltime: 250.0
+  weight_optimaltime: 500.0
 
   # Visualization
   publish_feedback: true
