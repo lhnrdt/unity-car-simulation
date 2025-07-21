@@ -1,0 +1,5 @@
+# Parameters for the passthrough nodelet (pcl/PassThrough)
+filter_field_name: y
+filter_limit_min: -0.8
+filter_limit_max: 3.0
+filter_limit_negative: false
