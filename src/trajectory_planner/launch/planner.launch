@@ -4,8 +4,8 @@
     <rosparam file="$(find trajectory_planner)/config/waypoints.yaml" command="load"/>
 
 
-    <!-- <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/> -->
     <node pkg="trajectory_planner" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
+    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
 
     <!-- PointCloud to LaserScan slice for local costmap -->
     <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node" name="slice_laserscan">
@@ -16,7 +16,7 @@
         <param name="angle_max" value="1.047"/>
         <param name="angle_increment" value="0.01"/>
         <param name="range_min" value="0.0"/>
-        <param name="range_max" value="30.0"/>
+        <param name="range_max" value="10.0"/>
         <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>
         <remap from="scan" to="/slice_scan"/>
     </node>

@@ -15,6 +15,7 @@ find_package(catkin REQUIRED COMPONENTS
   nodelet
   depth_image_proc
   octomap_msgs
+  communication
 )
 
 find_package(OpenCV REQUIRED)
@@ -32,6 +33,7 @@ catkin_package(
     nodelet
     depth_image_proc
     octomap_msgs
+    communication
   DEPENDS 
     OpenCV 
 )

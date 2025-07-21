@@ -6,12 +6,15 @@
 #include <nav_msgs/Odometry.h>
 #include <actionlib/client/simple_action_client.h>
 #include <actionlib/client/terminal_state.h>
+#include <std_msgs/Bool.h>
+#include <nav_msgs/Path.h>
+#include <std_msgs/Float64.h>
 
 // Custom message includes
-#include "communication/ObjectArray.h"
-#include "communication/TrafficLightState.h"
+#include "communication/TrafficLight.h"
 #include "communication/Path.h"
-#include "communication/FollowTrajectoryAction.h"
+#include "communication/DrivingState.h"
+#include "communication/Cars.h"
 
 // Service includes
 #include "communication/reset_planner.h"
@@ -26,19 +29,19 @@ private:
     ros::NodeHandle nh_;
     
     // Publishers
-    ros::Publisher current_state_pub_;
+    ros::Publisher can_drive_pub_; // New publisher for boolean drive state
+    ros::Publisher driving_state_pub_; // Publisher for DrivingState.msg
     
     // Subscribers
-    ros::Subscriber objects_sub_;
-    ros::Subscriber traffic_light_sub_;
+    ros::Subscriber traffic_light_state_sub_; // /perception/traffic_light
+    ros::Subscriber traffic_light_detected_sub_; // /perception/traffic_light/detected
     ros::Subscriber odometry_sub_;
     ros::Subscriber global_path_sub_;
+    ros::Subscriber waypoint_path_sub_; // New subscriber for /waypoint_path
+    ros::Subscriber cars_sub_; // /perception/cars
     
     // Service clients
     ros::ServiceClient reset_planner_client_;
-    
-    // Action clients
-    actionlib::SimpleActionClient<communication::FollowTrajectoryAction> follow_trajectory_client_;
     
     // Timer for state machine updates
     ros::Timer state_timer_;
@@ -57,10 +60,12 @@ private:
     std::string current_state_string_;
     
     // Latest received data
-    communication::ObjectArray::ConstPtr latest_objects_;
-    communication::TrafficLightState::ConstPtr latest_traffic_light_;
+    communication::TrafficLight::ConstPtr latest_traffic_light_state_; // Use the new message
+    std_msgs::Bool::ConstPtr latest_traffic_light_detected_;
     nav_msgs::Odometry::ConstPtr latest_odometry_;
     communication::Path::ConstPtr latest_global_path_;
+    nav_msgs::Path::ConstPtr latest_waypoint_path_; // Store latest waypoints
+    communication::Cars::ConstPtr latest_cars_;
     
     // State machine parameters
     double obstacle_detection_threshold_;  // meters
@@ -69,10 +74,12 @@ private:
     double state_update_rate_;             // Hz
     
     // Callback functions
-    void objectsCallback(const communication::ObjectArray::ConstPtr& msg);
-    void trafficLightCallback(const communication::TrafficLightState::ConstPtr& msg);
+    void trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg);
+    void trafficLightDetectedCallback(const std_msgs::Bool::ConstPtr& msg);
     void odometryCallback(const nav_msgs::Odometry::ConstPtr& msg);
     void globalPathCallback(const communication::Path::ConstPtr& msg);
+    void waypointPathCallback(const nav_msgs::Path::ConstPtr& msg); // New callback
+    void carsCallback(const communication::Cars::ConstPtr& msg);
     void stateTimerCallback(const ros::TimerEvent& event);
     
     // State machine logic functions
