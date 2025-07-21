@@ -282,13 +282,18 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   }
   geometry_msgs::PoseStamped moved_pose = movePoseTowardNext(waypoints[waypoint_idx], next_wp);
   geometry_msgs::PoseStamped goal_pose = moved_pose;
-  if (!isWaypointInCostmap(moved_pose, costmap_bounds)) {
+
+  // Always project if out-of-bounds, even if the current waypoint was already projected
+  int projection_attempts = 0;
+  const int kMaxProjectionAttempts = 5;
+  bool was_projected = false;
+  while (!isWaypointInCostmap(goal_pose, costmap_bounds) && projection_attempts < kMaxProjectionAttempts) {
     ROS_INFO_STREAM("Waypoint " << waypoint_idx
-                                << " (after 10% move) is outside costmap bounds at x=" << moved_pose.pose.position.x
-                                << ", y=" << moved_pose.pose.position.y << ". Projecting original waypoint to border.");
+                                << " (after 10% move or previous projection) is outside costmap bounds at x=" << goal_pose.pose.position.x
+                                << ", y=" << goal_pose.pose.position.y << ". Projecting to border.");
     // Use previous waypoint if available, otherwise use the current one as fallback
-    const geometry_msgs::PoseStamped& prev_wp = (waypoint_idx > 0) ? waypoints[waypoint_idx - 1] : waypoints[waypoint_idx];
-    goal_pose = projectToCostmap(prev_wp, waypoints[waypoint_idx], costmap_bounds);
+    const geometry_msgs::PoseStamped& prev_wp = (waypoint_idx > 0) ? waypoints[waypoint_idx - 1] : goal_pose;
+    goal_pose = projectToCostmap(prev_wp, goal_pose, costmap_bounds);
     // Set orientation to point from projected position toward where the moved waypoint would have been
     double dx = moved_pose.pose.position.x - goal_pose.pose.position.x;
     double dy = moved_pose.pose.position.y - goal_pose.pose.position.y;
@@ -296,6 +301,8 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
     goal_pose.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
     ROS_INFO_STREAM("Projected waypoint: x=" << goal_pose.pose.position.x << ", y=" << goal_pose.pose.position.y
                                              << ", yaw=" << yaw);
+    ++projection_attempts;
+    was_projected = true;
   }
   move_base_msgs::MoveBaseGoal goal;
   goal.target_pose = goal_pose;
@@ -310,8 +317,8 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
     actionlib::SimpleClientGoalState state = move_base_ac.getState();
     ROS_INFO_STREAM("move_base finished with state: " << state.toString());
     if (state == actionlib::SimpleClientGoalState::SUCCEEDED) {
-      ROS_INFO_STREAM("Goal " << waypoint_idx << " reached. Advancing to next waypoint.");
-      return true;
+      ROS_INFO_STREAM("Goal " << waypoint_idx << " reached. " << (was_projected ? "(projected, will retry)" : "Advancing to next waypoint."));
+      return !was_projected; // Only advance if not projected
     } else {
       ROS_WARN_STREAM("Goal " << waypoint_idx << " not reached. State: " << state.toString());
       return false;
@@ -354,9 +361,12 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   while (ros::ok() && current_waypoint_idx < waypoints.size()) {
     bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx);
     if (success) {
+      // Only increment if the goal was reached (including projected waypoints)
       ++current_waypoint_idx;
     } else {
-      break;
+      // If the goal was not reached, retry the same waypoint (including projected ones)
+      ROS_WARN_STREAM("Retrying waypoint " << current_waypoint_idx << " (projected or original)");
+      // Optionally add a sleep or a retry limit here
     }
     ros::spinOnce();
     publish_rate.sleep();
