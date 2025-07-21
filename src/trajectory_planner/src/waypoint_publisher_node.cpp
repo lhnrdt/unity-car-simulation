@@ -181,26 +181,76 @@ double clamp(double val, double min_val, double max_val) {
   return std::max(min_val, std::min(max_val, val));
 }
 
-// Project a waypoint to within 1m of the costmap border if it's outside, and set orientation to point toward the original target
-geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& wp, const CostmapBounds& bounds) {
+// Project a waypoint to the costmap border along the line from the previous waypoint, then place it 1m inside the border facing the next (real) waypoint
+geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& prev_wp,
+                                            const geometry_msgs::PoseStamped& out_of_bounds_wp,
+                                            const CostmapBounds& bounds) {
   constexpr double kBorderMargin = 1.0;  // meters inside the border
-  geometry_msgs::PoseStamped projected = wp;
-  double old_x = wp.pose.position.x;
-  double old_y = wp.pose.position.y;
-  // Compute the margin-adjusted bounds
-  double min_x = bounds.min_x + kBorderMargin;
-  double max_x = bounds.max_x - kBorderMargin;
-  double min_y = bounds.min_y + kBorderMargin;
-  double max_y = bounds.max_y - kBorderMargin;
-  double new_x = clamp(wp.pose.position.x, min_x, max_x);
-  double new_y = clamp(wp.pose.position.y, min_y, max_y);
-  projected.pose.position.x = new_x;
-  projected.pose.position.y = new_y;
-  // If projected, set orientation to point from projected point toward original target
-  if (std::abs(new_x - old_x) > 1e-6 || std::abs(new_y - old_y) > 1e-6) {
-    double yaw = std::atan2(old_y - new_y, old_x - new_x);
-    projected.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
+  // Line: prev_wp -> out_of_bounds_wp
+  double x0 = prev_wp.pose.position.x;
+  double y0 = prev_wp.pose.position.y;
+  double x1 = out_of_bounds_wp.pose.position.x;
+  double y1 = out_of_bounds_wp.pose.position.y;
+  double dx = x1 - x0;
+  double dy = y1 - y0;
+  // Map border (rectangle)
+  double min_x = bounds.min_x;
+  double max_x = bounds.max_x;
+  double min_y = bounds.min_y;
+  double max_y = bounds.max_y;
+
+  // Find intersection with each border
+  std::vector<std::pair<double, double>> candidates;
+  if (std::abs(dx) > 1e-6) {
+    // Intersect with left (min_x)
+    double t = (min_x - x0) / dx;
+    double y = y0 + t * dy;
+    if (t >= 0.0 && t <= 1.0 && y >= min_y && y <= max_y)
+      candidates.emplace_back(min_x, y);
+    // Intersect with right (max_x)
+    t = (max_x - x0) / dx;
+    y = y0 + t * dy;
+    if (t >= 0.0 && t <= 1.0 && y >= min_y && y <= max_y)
+      candidates.emplace_back(max_x, y);
   }
+  if (std::abs(dy) > 1e-6) {
+    // Intersect with bottom (min_y)
+    double t = (min_y - y0) / dy;
+    double x = x0 + t * dx;
+    if (t >= 0.0 && t <= 1.0 && x >= min_x && x <= max_x)
+      candidates.emplace_back(x, min_y);
+    // Intersect with top (max_y)
+    t = (max_y - y0) / dy;
+    x = x0 + t * dx;
+    if (t >= 0.0 && t <= 1.0 && x >= min_x && x <= max_x)
+      candidates.emplace_back(x, max_y);
+  }
+  // Choose the intersection point farthest from prev_wp (should be only one valid for out-of-bounds)
+  double best_dist = -1.0;
+  double proj_x = x1, proj_y = y1;
+  for (const auto& p : candidates) {
+    double dist = std::hypot(p.first - x0, p.second - y0);
+    if (dist > best_dist) {
+      best_dist = dist;
+      proj_x = p.first;
+      proj_y = p.second;
+    }
+  }
+  // Move 1m inside the border along the line from border to prev_wp
+  double border_to_prev_dx = x0 - proj_x;
+  double border_to_prev_dy = y0 - proj_y;
+  double norm = std::hypot(border_to_prev_dx, border_to_prev_dy);
+  double inside_x = proj_x, inside_y = proj_y;
+  if (norm > 1e-6) {
+    inside_x = proj_x + kBorderMargin * border_to_prev_dx / norm;
+    inside_y = proj_y + kBorderMargin * border_to_prev_dy / norm;
+  }
+  geometry_msgs::PoseStamped projected = out_of_bounds_wp;
+  projected.pose.position.x = inside_x;
+  projected.pose.position.y = inside_y;
+  // Set orientation to point from projected point toward the next (real) waypoint
+  double yaw = std::atan2(y1 - inside_y, x1 - inside_x);
+  projected.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
   return projected;
 }
 
@@ -238,13 +288,16 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
     ROS_INFO_STREAM("Waypoint " << waypoint_idx
                                 << " (after 10% move) is outside costmap bounds at x=" << moved_pose.pose.position.x
                                 << ", y=" << moved_pose.pose.position.y << ". Projecting original waypoint to border.");
-    goal_pose = projectToCostmap(waypoints[waypoint_idx], costmap_bounds);
+    // Use previous waypoint if available, otherwise use the current one as fallback
+    const geometry_msgs::PoseStamped& prev_wp = (waypoint_idx > 0) ? waypoints[waypoint_idx - 1] : waypoints[waypoint_idx];
+    goal_pose = projectToCostmap(prev_wp, waypoints[waypoint_idx], costmap_bounds);
     // Set orientation to point from projected position toward where the moved waypoint would have been
     double dx = moved_pose.pose.position.x - goal_pose.pose.position.x;
     double dy = moved_pose.pose.position.y - goal_pose.pose.position.y;
     double yaw = std::atan2(dy, dx);
     goal_pose.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
-    ROS_INFO_STREAM("Projected waypoint: x=" << goal_pose.pose.position.x << ", y=" << goal_pose.pose.position.y << ", yaw=" << yaw);
+    ROS_INFO_STREAM("Projected waypoint: x=" << goal_pose.pose.position.x << ", y=" << goal_pose.pose.position.y
+                                             << ", yaw=" << yaw);
   }
   move_base_msgs::MoveBaseGoal goal;
   goal.target_pose = goal_pose;
