@@ -1,0 +1,4 @@
+# Parameters for car_detection
+use_semantic_camera: true
+pixel_threshold: 10
+area_change_threshold: 0.5

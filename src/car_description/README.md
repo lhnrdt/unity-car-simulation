@@ -1,0 +1,2 @@
+# Car Description Package
+This package contains the description of the car model used in the project. It includes the URDF (Unified Robot Description Format) files, which define the physical and visual properties of the car, as well as the static transforms between different parts of the car.

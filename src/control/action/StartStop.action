@@ -1,0 +1,9 @@
+# Goal
+bool start
+bool enable_logging
+---
+# Result
+bool success
+---
+# Feedback
+string status

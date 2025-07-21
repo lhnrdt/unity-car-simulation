@@ -98,8 +98,6 @@ struct CarPose {
 void carPoseCallback(const geometry_msgs::PoseStamped::ConstPtr& msg, CarPose* car_pose) {
   car_pose->pose = *msg;
   car_pose->valid = true;
-  ROS_INFO_STREAM("Received car pose: x=" << msg->pose.position.x << ", y=" << msg->pose.position.y
-                                          << ", z=" << msg->pose.position.z);
 }
 
 // Publishes the full route as a nav_msgs::Path
@@ -327,7 +325,7 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
 // Helper: Main waypoint publishing loop
 void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
                             const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
-                            CostmapBounds* costmap_bounds) {
+                            CostmapBounds* costmap_bounds, CarPose* car_pose) {
   if (waypoints.empty()) {
     ROS_ERROR("No valid waypoints loaded. Exiting.");
     return;
@@ -335,14 +333,25 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   publishFullPath(path_pub, waypoints);
   size_t current_waypoint_idx = 0;
   ros::Rate publish_rate(1);  // 1 Hz
-  while (ros::ok() && current_waypoint_idx < waypoints.size()) {
-    // Wait for costmap bounds to be valid
+
+  // Wait for costmap bounds and car pose to be valid and car to be inside costmap
+  while (ros::ok()) {
     if (!costmap_bounds->valid) {
       ROS_WARN_THROTTLE(5.0, "Waiting for costmap bounds...");
-      ros::spinOnce();
-      publish_rate.sleep();
-      continue;
+    } else if (!car_pose->valid) {
+      ROS_WARN_THROTTLE(5.0, "Waiting for car pose...");
+    } else if (!isWaypointInCostmap(car_pose->pose, *costmap_bounds)) {
+      ROS_WARN_THROTTLE(5.0, "Waiting for car to be within costmap bounds. Car at x=%.2f, y=%.2f",
+                        car_pose->pose.pose.position.x, car_pose->pose.pose.position.y);
+    } else {
+      ROS_INFO("Car is within costmap bounds. Starting waypoint publishing.");
+      break;
     }
+    ros::spinOnce();
+    publish_rate.sleep();
+  }
+
+  while (ros::ok() && current_waypoint_idx < waypoints.size()) {
     bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx);
     if (success) {
       ++current_waypoint_idx;
@@ -360,7 +369,7 @@ int main(int argc, char** argv) {
 
   ROS_INFO("Starting waypoint_publisher node...");
 
-  const std::string kCarPoseTopic = "/unity_TCP_message_receiver/OurCar/CoM/pose";
+  const std::string kCarPoseTopic = "/Unity_ROS_message_Rx/OurCar/CoM/pose";
   const std::string kPathTopic = "waypoint_path";
   const std::string kCostmapTopic = "/move_base/global_costmap/costmap";
 
@@ -383,7 +392,7 @@ int main(int argc, char** argv) {
   // Load all waypoints at startup
   std::vector<geometry_msgs::PoseStamped> waypoints = loadWaypointsFromParam(nh);
 
-  waypointPublishingLoop(move_base_ac, waypoints, path_pub, &costmap_bounds);
+  waypointPublishingLoop(move_base_ac, waypoints, path_pub, &costmap_bounds, &car_pose);
 
   ROS_INFO("Waypoint_publisher node shutting down.");
   return 0;

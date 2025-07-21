@@ -1,0 +1,9 @@
+# Parameters for pointcloud_to_laserscan_node
+target_frame: OurCar/Sensors/SensorBase
+min_height: -2.0
+max_height: 2.0
+angle_min: -1.047
+angle_max: 1.047
+angle_increment: 0.01
+range_min: 0.0
+range_max: 10.0

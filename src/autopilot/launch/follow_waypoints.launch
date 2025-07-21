@@ -1,0 +1,70 @@
+<launch>
+
+    <!-- Simulation -->
+    <node pkg="simulation" type="JSON_param_reader" name="JSON_param_reader" output="screen"/>
+    <node pkg="simulation" type="unity_TCP_stream_receiver" name="Unity_ROS_message_Rx" output="screen"/>
+    <node pkg="simulation" type="ROS_command_transmitter" name="ROS_Unity_command_Tx" output="screen"/>
+    <node pkg="simulation" type="run_unity.sh" name="unity_sim" output="screen" />
+
+    <!-- Robot State Publisher (publishes TF from URDF) -->
+    <param name="robot_description" command="$(find xacro)/xacro '$(find car_description)/car.urdf.xacro'" />
+    <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher" output="screen"/>
+
+    <!-- Nodelets and PointCloud Processing -->
+    <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
+    <node pkg="topic_tools" type="relay" name="relay_camera_info" args="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info /perception/carDetection/camera_info"/>
+    <node pkg="nodelet" type="nodelet" name="depth_to_pcl" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
+        <remap from="image_rect" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
+        <remap from="camera_info" to="/perception/carDetection/camera_info"/>
+        <remap from="points" to="/perception/pcl/points"/>
+    </node>
+    <node pkg="nodelet" type="nodelet" name="depth_to_pcl_original" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
+        <remap from="image_rect" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
+        <remap from="camera_info" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info"/>
+        <remap from="points" to="/perception/pcl/points_original"/>
+    </node>
+    <node pkg="nodelet" type="nodelet" name="passthrough" args="load pcl/PassThrough nodelet_manager" output="screen">
+        <remap from="~input" to="/perception/pcl/points" />
+        <remap from="~output" to="/perception/pcl/points_preprocessed" />
+        <rosparam command="load" file="$(find perception)/config/pointcloud_processing.yml" />
+    </node>
+
+    <!-- Perception -->
+    <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
+        <rosparam command="load" file="$(find perception)/config/traffic_light_detector.yml" />
+    </node>
+    <node pkg="perception" type="car_detection" name="car_detection" output="screen">
+        <rosparam command="load" file="$(find perception)/config/car_detection.yml" />
+    </node>
+
+    <!-- Mapping -->
+    <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
+        <rosparam command="load" file="$(find perception)/config/octomap_server.yml" />
+        <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
+    </node>
+
+    <!-- Planning -->
+    <rosparam file="$(find trajectory_planner)/config/waypoints.yaml" command="load"/>
+    <node pkg="trajectory_planner" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
+    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
+    <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node" name="slice_laserscan">
+        <rosparam command="load" file="$(find perception)/config/slice_laserscan.yml" />
+        <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>
+        <remap from="scan" to="/slice_scan"/>
+    </node>
+    <node pkg="move_base" type="move_base" name="move_base" output="screen">
+        <rosparam file="$(find trajectory_planner)/config/global_planner.yaml" command="load"/>
+        <rosparam file="$(find trajectory_planner)/config/teb_local_planner.yaml" command="load" />
+        <rosparam file="$(find trajectory_planner)/config/move_base.yaml" command="load"/>
+        <rosparam file="$(find trajectory_planner)/config/local_costmap.yaml" command="load" />
+        <rosparam file="$(find trajectory_planner)/config/global_costmap.yaml" command="load" />
+        <remap from="/move_base_simple/goal" to="/next_waypoint" />
+    </node>
+
+    <!-- Control -->
+    <node pkg="control" type="PIDcontrol" name="PIDcontrol" output="screen" />
+
+    <!-- Visualization -->
+    <node pkg="rviz" type="rviz" name="rviz" args="-d $(find autopilot)/rviz/autopilot.rviz" />
+
+</launch>

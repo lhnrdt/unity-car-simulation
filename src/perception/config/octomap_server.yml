@@ -1,0 +1,14 @@
+# Parameters for octomap_server_node
+frame_id: world
+resolution: 0.5
+sensor_model:
+  miss: 0.4
+  hit: 1.0
+pointcloud_min_z: -5.0
+pointcloud_max_z: 5.0
+occupancy_min_z: -5.0
+occupancy_max_z: 5.0
+sensor_model_min: 0.0
+sensor_model_max: 1.0
+latch: false
+publish_free_space: true
