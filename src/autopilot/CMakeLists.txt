@@ -8,6 +8,8 @@ project(autopilot)
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS
+  robot_state_publisher
+  xacro
   roscpp
   std_msgs
   sensor_msgs
@@ -18,8 +20,6 @@ find_package(catkin REQUIRED COMPONENTS
   pcl_ros
   image_transport
   cv_bridge
-  tf2
-  tf2_ros
   tf
   perception
   trajectory_planner
@@ -125,7 +125,7 @@ find_package(catkin REQUIRED COMPONENTS
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES autopilot
-  CATKIN_DEPENDS roscpp std_msgs sensor_msgs geometry_msgs nav_msgs nodelet depth_image_proc pcl_ros image_transport cv_bridge tf2 tf2_ros tf perception trajectory_planner control simulation octomap_server move_base pointcloud_to_laserscan topic_tools rviz communication
+  CATKIN_DEPENDS roscpp std_msgs sensor_msgs geometry_msgs nav_msgs nodelet depth_image_proc pcl_ros image_transport cv_bridge tf perception trajectory_planner control simulation octomap_server move_base pointcloud_to_laserscan topic_tools rviz communication robot_state_publisher xacro
 #  DEPENDS system_lib
 )
 

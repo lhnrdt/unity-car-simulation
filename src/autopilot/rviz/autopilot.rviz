@@ -4,6 +4,7 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
+        - /Seg Camera1
         - /Global Costmap1
         - /Waypoints1
         - /Next Waypoint2
@@ -57,28 +58,28 @@ Visualization Manager:
       Value: false
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: false
+      Enabled: true
       Length: 1
       Name: World
       Radius: 0.10000000149011612
       Reference Frame: world
       Show Trail: false
-      Value: false
+      Value: true
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: false
+      Enabled: true
       Length: 1
       Name: INS
       Radius: 0.10000000149011612
       Reference Frame: OurCar/INS
       Show Trail: true
-      Value: false
+      Value: true
     - Alpha: 1
       Axes Length: 1
       Axes Radius: 0.10000000149011612
       Class: rviz/Pose
       Color: 255; 25; 0
-      Enabled: false
+      Enabled: true
       Head Length: 0.30000001192092896
       Head Radius: 0.10000000149011612
       Name: CarPose(Maybe)
@@ -88,7 +89,7 @@ Visualization Manager:
       Shape: Arrow
       Topic: /unity_TCP_message_receiver/OurCar/CoM/pose
       Unreliable: false
-      Value: false
+      Value: true
     - Alpha: 1
       Class: rviz/Axes
       Enabled: true
@@ -100,31 +101,31 @@ Visualization Manager:
       Value: true
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: false
+      Enabled: true
       Length: 1
       Name: RGB_Left
       Radius: 0.10000000149011612
       Reference Frame: OurCar/Sensors/RGBCameraLeft
       Show Trail: false
-      Value: false
+      Value: true
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: false
+      Enabled: true
       Length: 1
       Name: RGB_Right
       Radius: 0.10000000149011612
       Reference Frame: OurCar/Sensors/RGBCameraRight
       Show Trail: false
-      Value: false
+      Value: true
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: false
+      Enabled: true
       Length: 1
       Name: Seg Camera
       Radius: 0.10000000149011612
-      Reference Frame: OOurCar/Sensors/SegCamera
+      Reference Frame: OurCar/Sensors/SegCamera
       Show Trail: false
-      Value: false
+      Value: true
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
@@ -437,11 +438,7 @@ Visualization Manager:
       Marker Topic: /move_base/TebLocalPlannerROS/teb_markers
       Name: Local Obstacles
       Namespaces:
-        LineObstacles: true
-        PointObstacles: true
-        PolyObstacles: true
-        RobotFootprintModel: true
-        TebContainer: true
+        {}
       Queue Size: 100
       Value: true
     - Alpha: 1

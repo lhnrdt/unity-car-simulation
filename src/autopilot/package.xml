@@ -66,8 +66,8 @@
   <depend>cv_bridge</depend>
 
   <!-- TF -->
-  <depend>tf2</depend>
-  <depend>tf2_ros</depend>
+  <depend>robot_state_publisher</depend>
+  <depend>xacro</depend>
   <depend>tf</depend>
 
   <!-- Perception/Mapping/Planning/Control -->

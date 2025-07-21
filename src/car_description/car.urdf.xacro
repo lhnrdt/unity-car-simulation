@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+
+<robot name="ourcar"
+  xmlns:xacro="http://ros.org/wiki/xacro">
+
+
+  <!-- Base Link (INS) -->
+  <link name="OurCar/INS"/>
+  <joint name="INS_to_Center" type="fixed">
+    <parent link="OurCar/INS"/>
+    <child link="OurCar/Center"/>
+    <origin xyz="0 0 -0.7180116" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Center to Sensor Base -->
+  <link name="OurCar/Center"/>
+  <joint name="Center_to_SensorBase" type="fixed">
+    <parent link="OurCar/Center"/>
+    <child link="OurCar/Sensors/SensorBase"/>
+    <origin xyz="0.8199998 0 1.269" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Sensor Base to Segmentation Camera -->
+  <link name="OurCar/Sensors/SensorBase"/>
+  <joint name="SensorBase_to_SegCamera" type="fixed">
+    <parent link="OurCar/Sensors/SensorBase"/>
+    <child link="OurCar/Sensors/SegCamera"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- Depth Camera -->
+  <link name="OurCar/Sensors/SegCamera"/>
+  <joint name="SensorBase_to_DepthCamera" type="fixed">
+    <parent link="OurCar/Sensors/SensorBase"/>
+    <child link="OurCar/Sensors/DepthCamera"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- RGB Camera Left -->
+  <link name="OurCar/Sensors/DepthCamera"/>
+  <joint name="SensorBase_to_RGBCameraLeft" type="fixed">
+    <parent link="OurCar/Sensors/SensorBase"/>
+    <child link="OurCar/Sensors/RGBCameraLeft"/>
+    <origin xyz="0 0.2 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- RGB Camera Right -->
+  <link name="OurCar/Sensors/RGBCameraLeft"/>
+  <joint name="SensorBase_to_RGBCameraRight" type="fixed">
+    <parent link="OurCar/Sensors/SensorBase"/>
+    <child link="OurCar/Sensors/RGBCameraRight"/>
+    <origin xyz="0 -0.2 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- Final Leaf Links -->
+  <link name="OurCar/Sensors/RGBCameraRight"/>
+
+</robot>

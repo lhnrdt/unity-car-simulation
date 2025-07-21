@@ -3,7 +3,6 @@
 from simulation.msg import VehicleControl
 import rospy
 from geometry_msgs.msg import Twist, TwistStamped, PoseStamped
-from nav_msgs.msg import Path
 import matplotlib.pyplot as plt
 import math
 
