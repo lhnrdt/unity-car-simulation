@@ -1,5 +1,5 @@
 GlobalPlanner:
-  allow_unknown: true
+  allow_unknown: false
   robot_base_frame: OurCar/INS
   lethal_cost: 250.0
   neutral_cost: 140.0

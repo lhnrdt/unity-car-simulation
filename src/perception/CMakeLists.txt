@@ -38,6 +38,11 @@ catkin_package(
     OpenCV 
 )
 
+# Install Python scripts
+catkin_install_python(PROGRAMS src/depth_zero_to_255.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+
 include_directories(
   include
   ${catkin_INCLUDE_DIRS}

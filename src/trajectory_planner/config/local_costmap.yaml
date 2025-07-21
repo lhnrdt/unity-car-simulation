@@ -6,8 +6,8 @@ local_costmap:
   transform_tolerance: 1.0
 
   rolling_window: true
-  width: 20.0
-  height: 20.0
+  width: 50.0
+  height: 50.0
   resolution: .5
 
 
