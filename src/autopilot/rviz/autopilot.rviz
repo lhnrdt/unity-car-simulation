@@ -58,28 +58,28 @@ Visualization Manager:
       Value: false
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: true
+      Enabled: false
       Length: 1
       Name: World
       Radius: 0.10000000149011612
       Reference Frame: world
       Show Trail: false
-      Value: true
+      Value: false
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: true
+      Enabled: false
       Length: 1
       Name: INS
       Radius: 0.10000000149011612
       Reference Frame: OurCar/INS
       Show Trail: true
-      Value: true
+      Value: false
     - Alpha: 1
       Axes Length: 1
       Axes Radius: 0.10000000149011612
       Class: rviz/Pose
       Color: 255; 25; 0
-      Enabled: true
+      Enabled: false
       Head Length: 0.30000001192092896
       Head Radius: 0.10000000149011612
       Name: CarPose(Maybe)
@@ -89,43 +89,43 @@ Visualization Manager:
       Shape: Arrow
       Topic: /unity_TCP_message_receiver/OurCar/CoM/pose
       Unreliable: false
-      Value: true
+      Value: false
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: true
+      Enabled: false
       Length: 1
       Name: Depth Camera
       Radius: 0.10000000149011612
       Reference Frame: OurCar/Sensors/DepthCamera
       Show Trail: false
-      Value: true
+      Value: false
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: true
+      Enabled: false
       Length: 1
       Name: RGB_Left
       Radius: 0.10000000149011612
       Reference Frame: OurCar/Sensors/RGBCameraLeft
       Show Trail: false
-      Value: true
+      Value: false
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: true
+      Enabled: false
       Length: 1
       Name: RGB_Right
       Radius: 0.10000000149011612
       Reference Frame: OurCar/Sensors/RGBCameraRight
       Show Trail: false
-      Value: true
+      Value: false
     - Alpha: 1
       Class: rviz/Axes
-      Enabled: true
+      Enabled: false
       Length: 1
       Name: Seg Camera
       Radius: 0.10000000149011612
       Reference Frame: OurCar/Sensors/SegCamera
       Show Trail: false
-      Value: true
+      Value: false
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
@@ -138,7 +138,7 @@ Visualization Manager:
       Color: 252; 175; 62
       Color Transformer: FlatColor
       Decay Time: 0
-      Enabled: false
+      Enabled: true
       Invert Rainbow: false
       Max Color: 255; 255; 255
       Min Color: 0; 0; 0
@@ -153,7 +153,7 @@ Visualization Manager:
       Unreliable: false
       Use Fixed Frame: true
       Use rainbow: true
-      Value: false
+      Value: true
     - Alpha: 1
       Class: rviz/Axes
       Enabled: true
@@ -438,7 +438,9 @@ Visualization Manager:
       Marker Topic: /move_base/TebLocalPlannerROS/teb_markers
       Name: Local Obstacles
       Namespaces:
-        {}
+        PolyObstacles: true
+        RobotFootprintModel: true
+        TebContainer: true
       Queue Size: 100
       Value: true
     - Alpha: 1
@@ -497,6 +499,55 @@ Visualization Manager:
       Topic: /move_base/current_goal
       Unreliable: false
       Value: true
+    - Alpha: 1
+      Class: rviz/RobotModel
+      Collision Enabled: false
+      Enabled: true
+      Links:
+        All Links Enabled: true
+        Expand Joint Details: false
+        Expand Link Details: false
+        Expand Tree: false
+        Link Tree Style: Links in Alphabetic Order
+        OurCar/Center:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        OurCar/INS:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        OurCar/Sensors/DepthCamera:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        OurCar/Sensors/RGBCameraLeft:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        OurCar/Sensors/RGBCameraRight:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        OurCar/Sensors/SegCamera:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        OurCar/Sensors/SensorBase:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+      Name: RobotModel
+      Robot Description: robot_description
+      TF Prefix: ""
+      Update Interval: 0
+      Value: true
+      Visual Enabled: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -524,20 +575,26 @@ Visualization Manager:
   Value: true
   Views:
     Current:
-      Angle: 0.014999999664723873
-      Class: rviz/TopDownOrtho
+      Class: rviz/Orbit
+      Distance: 36.66423416137695
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
+      Field of View: 0.7853981852531433
+      Focal Point:
+        X: 0.5034127831459045
+        Y: 9.258875846862793
+        Z: 2.6876418590545654
+      Focal Shape Fixed Size: false
+      Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Scale: 9.580595016479492
+      Pitch: 0.6403984427452087
       Target Frame: OurCar/Center
-      X: 16.876527786254883
-      Y: 4.182154655456543
+      Yaw: 4.918555736541748
     Saved:
       - Class: rviz/Orbit
         Distance: 24.759632110595703

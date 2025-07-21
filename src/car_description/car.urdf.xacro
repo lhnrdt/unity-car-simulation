@@ -5,7 +5,17 @@
 
 
   <!-- Base Link (INS) -->
-  <link name="OurCar/INS"/>
+  <link name="OurCar/INS">
+    <visual>
+      <origin xyz="0 0 -0.9" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://car_description/mesh/Car.stl"/>
+      </geometry>
+      <material name="body_gray">
+        <color rgba="0.5 0.5 0.5 1"/>
+      </material>
+    </visual>
+  </link>
   <joint name="INS_to_Center" type="fixed">
     <parent link="OurCar/INS"/>
     <child link="OurCar/Center"/>
@@ -29,7 +39,16 @@
   </joint>
 
   <!-- Depth Camera -->
-  <link name="OurCar/Sensors/SegCamera"/>
+  <link name="OurCar/Sensors/SegCamera">
+    <visual>
+      <geometry>
+        <mesh filename="package://car_description/mesh/Camera.stl" scale="0.5 0.5 0.5"/>
+      </geometry>
+      <material name="cam_green">
+        <color rgba="0.0 1.0 0.0 1"/>
+      </material>
+    </visual>
+  </link>
   <joint name="SensorBase_to_DepthCamera" type="fixed">
     <parent link="OurCar/Sensors/SensorBase"/>
     <child link="OurCar/Sensors/DepthCamera"/>
@@ -37,7 +56,16 @@
   </joint>
 
   <!-- RGB Camera Left -->
-  <link name="OurCar/Sensors/DepthCamera"/>
+  <link name="OurCar/Sensors/DepthCamera">
+    <visual>
+      <geometry>
+        <mesh filename="package://car_description/mesh/Camera.stl" scale="0.5 0.5 0.5"/>
+      </geometry>
+      <material name="cam_red">
+        <color rgba="1.0 0.0 0.0 1"/>
+      </material>
+    </visual>
+  </link>
   <joint name="SensorBase_to_RGBCameraLeft" type="fixed">
     <parent link="OurCar/Sensors/SensorBase"/>
     <child link="OurCar/Sensors/RGBCameraLeft"/>
@@ -45,7 +73,16 @@
   </joint>
 
   <!-- RGB Camera Right -->
-  <link name="OurCar/Sensors/RGBCameraLeft"/>
+  <link name="OurCar/Sensors/RGBCameraLeft">
+    <visual>
+      <geometry>
+        <mesh filename="package://car_description/mesh/Camera.stl" scale="0.5 0.5 0.5"/>
+      </geometry>
+      <material name="cam_blue">
+        <color rgba="0.0 0.3 1.0 1"/>
+      </material>
+    </visual>
+  </link>
   <joint name="SensorBase_to_RGBCameraRight" type="fixed">
     <parent link="OurCar/Sensors/SensorBase"/>
     <child link="OurCar/Sensors/RGBCameraRight"/>
@@ -53,6 +90,15 @@
   </joint>
 
   <!-- Final Leaf Links -->
-  <link name="OurCar/Sensors/RGBCameraRight"/>
+  <link name="OurCar/Sensors/RGBCameraRight">
+    <visual>
+      <geometry>
+        <mesh filename="package://car_description/mesh/Camera.stl" scale="0.5 0.5 0.5"/>
+      </geometry>
+      <material name="cam_yellow">
+        <color rgba="1.0 1.0 0.0 1"/>
+      </material>
+    </visual>
+  </link>
 
 </robot>
