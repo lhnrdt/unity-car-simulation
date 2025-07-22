@@ -14,6 +14,7 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   teb_local_planner
   tf
+  communication
 )
 
 ## System dependencies are found with CMake's conventions

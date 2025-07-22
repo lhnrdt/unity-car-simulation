@@ -51,7 +51,6 @@ private:
         IDLE,
         FOLLOW_PATH,
         STOP_AT_TRAFFIC_LIGHT,
-        AVOID_OBSTACLE,
         EMERGENCY_STOP,
         ERROR
     };
@@ -89,16 +88,9 @@ private:
     std::string stateToString(DrivingState state);
     
     // Helper functions
-    bool isObstacleDetected();
     bool isTrafficLightRed();
     bool isEmergencyStopRequired();
-    double calculateDistanceToObstacle();
     double calculateDistanceToTrafficLight();
-    
-    // Action handling
-    void sendTrajectoryGoal();
-    void cancelTrajectoryGoal();
-    void handleTrajectoryFeedback();
 };
 
 #endif // STATE_MACHINE_H 

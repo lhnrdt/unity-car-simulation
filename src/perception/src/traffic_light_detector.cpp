@@ -48,7 +48,6 @@ public:
         depth_sub_ = it_.subscribe("/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw", 1, &TrafficLightDetector::depthCallback, this);
 
         traffic_light_pub_ = nh_.advertise<communication::TrafficLight>("/perception/traffic_light", 1);
-        new_traffic_light_pub_ = nh_.advertise<std_msgs::Bool>("/perception/traffic_light/newTrafficLight", 1);
         image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/traffic_light/image", 1);
 
         current_state_.state = 3;
@@ -133,7 +132,7 @@ public:
             case 2: tl_msg.state = communication::TrafficLight::GREEN; break;
             default: tl_msg.state = communication::TrafficLight::UNKNOWN; break;
         }
-        traffic_light_pub_.publish(tl_msg);
+        
 
         // Calculate current detection area
         int current_detection_area = search_region.width * search_region.height;
@@ -177,9 +176,8 @@ public:
         last_traffic_light_distance_ = traffic_light_distance;
 
         // Publish new traffic light detection
-        std_msgs::Bool new_traffic_light_msg;
-        new_traffic_light_msg.data = new_traffic_light_detected_;
-        new_traffic_light_pub_.publish(new_traffic_light_msg);
+        tl_msg.isNew = new_traffic_light_detected_;
+        traffic_light_pub_.publish(tl_msg);
         
         // Publish annotated image
         publishAnnotatedImage(current_rgb_image_);

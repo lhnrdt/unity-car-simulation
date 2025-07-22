@@ -12,10 +12,14 @@
   <build_depend>geometry_msgs</build_depend>
   <build_depend>communication</build_depend>
   <build_depend>message_runtime</build_depend>
+  <build_depend>actionlib</build_depend>
+  <build_depend>control</build_depend>
   <exec_depend>roscpp</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>communication</exec_depend>
   <exec_depend>message_runtime</exec_depend>
+  <exec_depend>actionlib</exec_depend>
+  <exec_depend>control</exec_depend>
 
 </package> 

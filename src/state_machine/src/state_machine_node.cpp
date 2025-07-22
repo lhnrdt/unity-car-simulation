@@ -3,9 +3,17 @@
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
 #include <std_msgs/Bool.h>
 #include <nav_msgs/Path.h>
+#include <actionlib/client/simple_action_client.h>
+#include <control/StartStopAction.h>
+#include <tf/tf.h>
+#include <angles/angles.h>
+
+// Add member variable for action client and last sent command
+std::unique_ptr<actionlib::SimpleActionClient<control::StartStopAction>> controller_action_client_;
+bool controller_running_ = false;
 
 StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
-    
+
     // Initialize state
     current_state_ = IDLE;
     current_state_string_ = "IDLE";
@@ -29,16 +37,17 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
     // Initialize service clients
     reset_planner_client_ = nh_.serviceClient<communication::reset_planner>("/reset_planner");
     
+    // Initialize action client for controller
+    controller_action_client_.reset(new actionlib::SimpleActionClient<control::StartStopAction>("/controller_action", true));
+    ROS_INFO("Waiting for controller action server...");
+    controller_action_client_->waitForServer();
+    ROS_INFO("Connected to controller action server.");
+    
     // Initialize timer for state machine updates
     state_timer_ = nh_.createTimer(ros::Duration(1.0 / state_update_rate_), 
                                   &StateMachine::stateTimerCallback, this);
     
-    ROS_INFO("State Machine initialized. Waiting for action server...");
     
-    // Wait for action server to come up
-    // Remove all code related to FollowTrajectoryAction, action client, sendGoal, cancelGoal, and related logic
-    // Remove includes for actionlib or FollowTrajectoryAction
-    // Remove executeCurrentState logic for sending trajectory goals
     ROS_INFO("State Machine ready!");
 }
 
@@ -97,12 +106,8 @@ void StateMachine::updateState() {
         new_state = EMERGENCY_STOP;
     }
     // Check for traffic light
-    else if (isTrafficLightRed() && calculateDistanceToTrafficLight() < traffic_light_stop_distance_) {
+    else if (isTrafficLightRed() && latest_traffic_light_state_->distance < traffic_light_stop_distance_) {
         new_state = STOP_AT_TRAFFIC_LIGHT;
-    }
-    // Check for obstacles
-    else if (isObstacleDetected()) {
-        new_state = AVOID_OBSTACLE;
     }
     // If we have waypoints, follow them
     else if (latest_waypoint_path_ && !latest_waypoint_path_->poses.empty()) {
@@ -117,15 +122,35 @@ void StateMachine::updateState() {
     if (new_state != current_state_) {
         transitionToState(new_state);
     }
+
+    ROS_INFO_THROTTLE(1.0, "Current state: %s", current_state_string_.c_str());
 }
 
 void StateMachine::transitionToState(DrivingState new_state) {
+    /*
     ROS_INFO("State transition: %s -> %s", 
              stateToString(current_state_).c_str(), 
              stateToString(new_state).c_str());
-    
+    */
     current_state_ = new_state;
     current_state_string_ = stateToString(new_state);
+    // Start/stop controller as needed
+    if (new_state == FOLLOW_PATH && !controller_running_) {
+        control::StartStopGoal goal;
+        goal.start = true;
+        goal.enable_logging = false;
+        controller_action_client_->sendGoal(goal);
+        controller_running_ = true;
+        ROS_INFO("StateMachine: Sent START to controller.");
+    }
+    else if (new_state != FOLLOW_PATH && controller_running_) {
+        control::StartStopGoal goal;
+        goal.start = false;
+        goal.enable_logging = false;
+        controller_action_client_->sendGoal(goal);
+        controller_running_ = false;
+        ROS_INFO("StateMachine: Sent STOP to controller.");
+    }
 }
 
 std::string StateMachine::stateToString(DrivingState state) {
@@ -133,37 +158,61 @@ std::string StateMachine::stateToString(DrivingState state) {
         case IDLE: return "IDLE";
         case FOLLOW_PATH: return "FOLLOW_PATH";
         case STOP_AT_TRAFFIC_LIGHT: return "STOP_AT_TRAFFIC_LIGHT";
-        case AVOID_OBSTACLE: return "AVOID_OBSTACLE";
         case EMERGENCY_STOP: return "EMERGENCY_STOP";
         case ERROR: return "ERROR";
         default: return "UNKNOWN";
     }
 }
 
-bool StateMachine::isObstacleDetected() {
-    if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_) {
-        return false;
-    }
-    double min_distance = std::numeric_limits<double>::max();
-    for (const auto& car : latest_cars_->cars) {
-        if (car.isObstacle && car.distance < min_distance) {
-            min_distance = car.distance;
-        }
-    }
-    return min_distance < obstacle_detection_threshold_;
-}
 
 bool StateMachine::isTrafficLightRed() {
     if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
         return false;
     }
-    return latest_traffic_light_state_->state == communication::TrafficLight::RED;
+    return latest_traffic_light_state_->state == communication::TrafficLight::RED || latest_traffic_light_state_->state == communication::TrafficLight::YELLOW;
 }
 
 bool StateMachine::isEmergencyStopRequired() {
-    if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_) {
+    if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_ || !latest_waypoint_path_ || latest_waypoint_path_->poses.empty()) {
         return false;
     }
+
+    // Get ego position and heading
+    const auto& ego_pose = latest_odometry_->pose.pose;
+    double ego_x = ego_pose.position.x;
+    double ego_y = ego_pose.position.y;
+    double ego_yaw = tf::getYaw(ego_pose.orientation);
+
+    // Use the next waypoint as the reference
+    const auto& next_wp = latest_waypoint_path_->poses.front().pose;
+    double wp_x = next_wp.position.x;
+    double wp_y = next_wp.position.y;
+
+    // Thresholds
+    const double car_on_path_dist = 2.0; // meters
+    const double car_in_front_angle = M_PI / 4; // 45 degrees
+
+    for (const auto& car : latest_cars_->cars) {
+        double car_x = car.position.x;
+        double car_y = car.position.y;
+
+        // Distance to next waypoint
+        double dist_to_wp = std::hypot(car_x - wp_x, car_y - wp_y);
+
+        // Vector from ego to car
+        double dx = car_x - ego_x;
+        double dy = car_y - ego_y;
+        double angle_to_car = std::atan2(dy, dx);
+        double angle_diff = std::fabs(angles::shortest_angular_distance(ego_yaw, angle_to_car));
+
+        // Check if car is close to the path and in front
+        if (dist_to_wp < car_on_path_dist && angle_diff < car_in_front_angle) {
+            ROS_WARN_THROTTLE(1.0, "Emergency stop: Car detected on trajectory (dist=%.2f, angle=%.2f deg)", dist_to_wp, angle_diff * 180.0 / M_PI);
+            return true;
+        }
+    }
+
+    // Fallback: original emergency stop logic (e.g., very close car)
     double min_distance = std::numeric_limits<double>::max();
     for (const auto& car : latest_cars_->cars) {
         if (car.isObstacle && car.distance < min_distance) {
@@ -173,12 +222,6 @@ bool StateMachine::isEmergencyStopRequired() {
     return min_distance < emergency_stop_distance_;
 }
 
-double StateMachine::calculateDistanceToTrafficLight() {
-    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-        return std::numeric_limits<double>::max();
-    }
-    return latest_traffic_light_state_->distance;
-}
 
 // Remove all code related to FollowTrajectoryAction, action client, sendGoal, cancelGoal, and related logic
 // Remove includes for actionlib or FollowTrajectoryAction

@@ -13,6 +13,7 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <communication/DrivingState.h>
 
 namespace {
 constexpr double kWaypointReachedDist = 1.0;  // meters
@@ -332,7 +333,7 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
 // Helper: Main waypoint publishing loop
 void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
                             const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
-                            CostmapBounds* costmap_bounds, CarPose* car_pose) {
+                            CostmapBounds* costmap_bounds, CarPose* car_pose, const communication::DrivingState* driving_state) {
   if (waypoints.empty()) {
     ROS_ERROR("No valid waypoints loaded. Exiting.");
     return;
@@ -359,18 +360,39 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   }
 
   while (ros::ok() && current_waypoint_idx < waypoints.size()) {
-    bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx);
-    if (success) {
-      // Only increment if the goal was reached (including projected waypoints)
-      ++current_waypoint_idx;
+    if (driving_state->canDrive) {
+      bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx);
+      if (success) {
+        ++current_waypoint_idx;
+      }
     } else {
-      // If the goal was not reached, retry the same waypoint (including projected ones)
-      ROS_WARN_STREAM("Retrying waypoint " << current_waypoint_idx << " (projected or original)");
-      // Optionally add a sleep or a retry limit here
+      ROS_INFO_THROTTLE(2.0, "Planner: canDrive is false, initiating stop-and-hold.");
+
+      // 1. Cancel all current goals
+      move_base_ac.cancelAllGoals();
+
+      // 2. Send a hold-position goal at the current pose
+      move_base_msgs::MoveBaseGoal hold_goal;
+      hold_goal.target_pose = car_pose->pose; // Use current pose as stop target
+      hold_goal.target_pose.header.stamp = ros::Time::now();
+
+      // Optionally, set a unique goal_id to avoid confusion
+      // (move_base will treat a new goal as a new command even if at the same position)
+      move_base_ac.sendGoal(hold_goal);
+
+      ROS_INFO_THROTTLE(2.0, "Sent hold-position goal to move_base (waiting for new navigation goal).");
     }
     ros::spinOnce();
     publish_rate.sleep();
   }
+}
+
+// Add member variable
+communication::DrivingState driving_state;
+
+// Add callback
+void drivingStateCallback(const communication::DrivingState::ConstPtr& msg) {
+    driving_state = *msg;
 }
 
 int main(int argc, char** argv) {
@@ -402,7 +424,10 @@ int main(int argc, char** argv) {
   // Load all waypoints at startup
   std::vector<geometry_msgs::PoseStamped> waypoints = loadWaypointsFromParam(nh);
 
-  waypointPublishingLoop(move_base_ac, waypoints, path_pub, &costmap_bounds, &car_pose);
+  // Add subscriber for driving state
+  ros::Subscriber driving_state_sub = nh.subscribe("/driving_state", 1, drivingStateCallback);
+
+  waypointPublishingLoop(move_base_ac, waypoints, path_pub, &costmap_bounds, &car_pose, &driving_state);
 
   ROS_INFO("Waypoint_publisher node shutting down.");
   return 0;
