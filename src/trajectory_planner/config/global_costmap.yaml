@@ -5,10 +5,9 @@ global_costmap:
   publish_frequency: 1.0
   transform_tolerance: 1.0
 
-  footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
+  # footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
   footprint_padding: 0.0
-
-  
+  robot_radius: 0.0
 
   plugins:
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
@@ -17,7 +16,7 @@ global_costmap:
   static_layer:
     map_topic: /projected_map
     subscribe_to_updates: true
-    track_unknown_space: true
+    track_unknown_space: false
     use_maximum: false
 
   inflation_layer:
