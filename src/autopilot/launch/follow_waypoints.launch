@@ -29,6 +29,9 @@
         <rosparam command="load" file="$(find perception)/config/pointcloud_processing.yml" />
     </node>
 
+    <!-- State Machine -->
+    <include file="$(find state_machine)/launch/state_machine.launch" />
+
     <!-- Perception -->
     <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
         <rosparam command="load" file="$(find perception)/config/traffic_light_detector.yml" />

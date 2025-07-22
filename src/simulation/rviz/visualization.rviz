@@ -203,7 +203,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: false
-      Image Topic: /traffic_light/image
+      Image Topic: /perception/traffic_light/image
       Max Value: 1
       Median window: 5
       Min Value: 0

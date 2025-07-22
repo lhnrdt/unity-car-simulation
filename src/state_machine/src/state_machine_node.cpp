@@ -43,10 +43,7 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
 }
 
 StateMachine::~StateMachine() {
-    // Cancel any ongoing actions
-    // Remove all code related to FollowTrajectoryAction, action client, sendGoal, cancelGoal, and related logic
-    // Remove includes for actionlib or FollowTrajectoryAction
-    // Remove executeCurrentState logic for sending trajectory goals
+    ROS_INFO("State Machine destroyed!");
 }
 
 void StateMachine::trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg) {
