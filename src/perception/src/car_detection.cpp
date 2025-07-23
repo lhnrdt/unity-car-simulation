@@ -30,7 +30,7 @@ private:
     cv::Rect last_detected_region_;
     bool has_detected_region_ = false;
     int pixel_threshold_;
-    float last_car_distance_ = -1.0;
+    float last_car_distance_ = std::numeric_limits<float>::max();
     
     // New car detection variables
     int previous_detection_area_ = 0;
@@ -171,7 +171,7 @@ public:
         
 
         // Calculate distance to car
-        float car_distance = -1.0;
+        float car_distance = std::numeric_limits<float>::max();
         if (depth_received_ && !current_depth_image_.empty()) {
             // Depth camera has same resolution as RGB camera (640x480), so use search_region directly
             // No scaling needed since search_region is already in RGB camera coordinates
@@ -185,11 +185,10 @@ public:
                 car_distance = car_distance / 1000.0;
                 // Validate distance value
                 if (std::isnan(car_distance) || car_distance <= 0.1 || car_distance > 50.0) {
-                    car_distance = -1.0;
+                    car_distance = std::numeric_limits<float>::max();
                 }
             }
         }
-        
         // Store distance for debug display
         last_car_distance_ = car_distance;
         

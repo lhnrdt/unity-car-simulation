@@ -11,16 +11,14 @@ add_message_files(
   FILES
   Car.msg
   Cars.msg
-  Path.msg
   TrafficLight.msg
+  TrafficLights.msg
   DrivingState.msg
-  TrajectoryPoint.msg
-  Trajectory.msg
 )
 
 add_service_files(
   FILES
-  reset_planner.srv
+  SetPlannerMode.srv
 )
 
 generate_messages(
@@ -36,4 +34,4 @@ catkin_package(
 include_directories(
   include
   ${catkin_INCLUDE_DIRS}
-) 
+)
