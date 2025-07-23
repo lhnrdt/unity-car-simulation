@@ -7,6 +7,7 @@
 #include <control/StartStopAction.h>
 #include <tf/tf.h>
 #include <angles/angles.h>
+#include <geometry_msgs/Twist.h>
 
 // Add member variable for action client and last sent command
 std::unique_ptr<actionlib::SimpleActionClient<control::StartStopAction>> controller_action_client_;
@@ -26,6 +27,7 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
     
     // Initialize publishers
     driving_state_pub_ = nh_.advertise<communication::DrivingState>("/driving_state", 1);
+    cmd_vel_pub_ = nh_.advertise<geometry_msgs::Twist>("/cmd_vel", 1, true);
     
     // Initialize subscribers
     traffic_light_state_sub_ = nh_.subscribe("/perception/traffic_light", 1, &StateMachine::trafficLightStateCallback, this);
@@ -33,9 +35,6 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
     odometry_sub_ = nh_.subscribe("/odometry", 1, &StateMachine::odometryCallback, this);
     global_path_sub_ = nh_.subscribe("/global_path", 1, &StateMachine::globalPathCallback, this);
     waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this); // New subscriber
-    
-    // Initialize service clients
-    reset_planner_client_ = nh_.serviceClient<communication::reset_planner>("/reset_planner");
     
     // Initialize action client for controller
     controller_action_client_.reset(new actionlib::SimpleActionClient<control::StartStopAction>("/controller_action", true));
@@ -113,23 +112,54 @@ void StateMachine::stateTimerCallback(const ros::TimerEvent& event) {
 void StateMachine::updateState() {
     DrivingState new_state = current_state_;
     
-    // Check for emergency conditions first
-    if (isEmergencyStopRequired()) {
-        new_state = EMERGENCY_STOP;
+    switch (current_state_) {
+        case EMERGENCY_STOP:
+            // Remain in EMERGENCY_STOP if emergency persists, else re-evaluate
+            if (isEmergencyStopRequired()) {
+                new_state = EMERGENCY_STOP;
+            } else if (needToStopForTrafficLight()) {
+                new_state = STOP_AT_TRAFFIC_LIGHT;
+            } else if (latest_waypoint_path_ && !latest_waypoint_path_->poses.empty()) {
+                new_state = FOLLOW_PATH;
+            } else {
+                new_state = IDLE;
+            }
+            break;
+        case STOP_AT_TRAFFIC_LIGHT:
+            // Only switch to FOLLOW_PATH if green light is detected
+            if (isTrafficLightGreen()) {
+                new_state = FOLLOW_PATH;
+            } else if (isEmergencyStopRequired()) {
+                new_state = EMERGENCY_STOP;
+            } else {
+                new_state = STOP_AT_TRAFFIC_LIGHT;
+            }
+            break;
+        case FOLLOW_PATH:
+            if (isEmergencyStopRequired()) {
+                new_state = EMERGENCY_STOP;
+            } else if (needToStopForTrafficLight()) {
+                new_state = STOP_AT_TRAFFIC_LIGHT;
+            } else if (!areWaypointsAvailable()) {
+                new_state = IDLE;
+            } else {
+                new_state = FOLLOW_PATH;
+            }
+            break;
+        case IDLE:
+        default:
+            if (isEmergencyStopRequired()) {
+                new_state = EMERGENCY_STOP;
+            } else if (needToStopForTrafficLight()) {
+                new_state = STOP_AT_TRAFFIC_LIGHT;
+            } else if (areWaypointsAvailable()) {
+                new_state = FOLLOW_PATH;
+            } else {
+                new_state = IDLE;
+            }
+            break;
     }
-    // Check for traffic light
-    else if (isTrafficLightRed() && isTrafficLightInRange()) {
-        new_state = STOP_AT_TRAFFIC_LIGHT;
-    }
-    // If we have waypoints, follow them
-    else if (latest_waypoint_path_ && !latest_waypoint_path_->poses.empty()) {
-        new_state = FOLLOW_PATH;
-    }
-    // Default to idle
-    else {
-        new_state = IDLE;
-    }
-    
+
     // Transition to new state if different
     if (new_state != current_state_) {
         transitionToState(new_state);
@@ -137,16 +167,29 @@ void StateMachine::updateState() {
 
 }
 
+// Helper to check for green light
+bool StateMachine::isTrafficLightGreen() {
+    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
+        return true;
+    }
+    return latest_traffic_light_state_->state == communication::TrafficLight::GREEN;
+}
+
+bool StateMachine::areWaypointsAvailable() {
+    return latest_waypoint_path_ && !latest_waypoint_path_->poses.empty();
+}
+
+void StateMachine::setMoveBaseClient(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* client) {
+    move_base_ac_ = client;
+}
+
 void StateMachine::transitionToState(DrivingState new_state) {
-    
     ROS_INFO("State transition: %s -> %s", 
              stateToString(current_state_).c_str(), 
              stateToString(new_state).c_str());
-    
-    current_state_ = new_state;
-    current_state_string_ = stateToString(new_state);
-    // Start/stop controller as needed
-    if (new_state == FOLLOW_PATH && !controller_running_) {
+
+    // Start controller if entering FOLLOW_PATH
+    if (!controller_running_ && new_state == FOLLOW_PATH) {
         control::StartStopGoal goal;
         goal.start = true;
         goal.enable_logging = false;
@@ -154,6 +197,18 @@ void StateMachine::transitionToState(DrivingState new_state) {
         controller_running_ = true;
         ROS_INFO("StateMachine: Sent START to controller.");
     }
+
+    // If leaving FOLLOW_PATH, stop the car
+    if (current_state_ == FOLLOW_PATH && new_state != FOLLOW_PATH && move_base_ac_) {
+        move_base_ac_->cancelAllGoals();
+        // Publish zero velocity to /cmd_vel (initialized to zero)
+        geometry_msgs::Twist stop_twist;
+        cmd_vel_pub_.publish(stop_twist); // All fields default to zero
+        ROS_INFO("StateMachine: Published zero velocity to /cmd_vel.");
+    }    
+
+    current_state_ = new_state;
+    current_state_string_ = stateToString(new_state);
 }
 
 std::string StateMachine::stateToString(DrivingState state) {
@@ -168,20 +223,12 @@ std::string StateMachine::stateToString(DrivingState state) {
 }
 
 
-bool StateMachine::isTrafficLightRed() {
+bool StateMachine::needToStopForTrafficLight() {
     if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
         return false;
     }
-    return latest_traffic_light_state_->state == communication::TrafficLight::RED || latest_traffic_light_state_->state == communication::TrafficLight::YELLOW;
+    return latest_traffic_light_state_->state == communication::TrafficLight::RED && latest_traffic_light_state_-> distance < traffic_light_stop_distance_;
 }
-
-bool StateMachine::isTrafficLightInRange() {
-    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-        return false;
-    }
-    return latest_traffic_light_state_->distance < traffic_light_stop_distance_;
-}
-
 
 
 bool StateMachine::isEmergencyStopRequired() {
@@ -242,10 +289,16 @@ bool StateMachine::isEmergencyStopRequired() {
 int main(int argc, char** argv) {
     ros::init(argc, argv, "state_machine");
     ros::NodeHandle nh;
-    
+
+    // Create move_base action client and pass to StateMachine
+    actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction> move_base_ac("move_base", true);
+    ROS_INFO("Waiting for move_base action server...");
+    move_base_ac.waitForServer();
+    ROS_INFO("Connected to move_base action server.");
+
     StateMachine state_machine(nh);
-    
+    state_machine.setMoveBaseClient(&move_base_ac);
+
     ros::spin();
-    
     return 0;
 }

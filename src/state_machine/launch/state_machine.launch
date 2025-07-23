@@ -3,7 +3,7 @@
   <node pkg="state_machine" type="state_machine_node" name="state_machine" output="screen">
     
     <!-- State Machine Parameters -->
-    <param name="obstacle_detection_threshold" value="5.0" />  <!-- meters -->
+    <param name="obstacle_detection_threshold" value="10.0" />  <!-- meters -->
     <param name="traffic_light_stop_distance" value="20.0" />  <!-- meters -->
     <param name="emergency_stop_distance" value="2.0" />       <!-- meters -->
     <param name="state_update_rate" value="10.0" />            <!-- Hz -->

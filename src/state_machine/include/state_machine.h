@@ -9,6 +9,8 @@
 #include <std_msgs/Bool.h>
 #include <nav_msgs/Path.h>
 #include <std_msgs/Float64.h>
+#include <move_base_msgs/MoveBaseAction.h>
+#include <geometry_msgs/Twist.h>
 
 // Custom message includes
 #include "communication/TrafficLight.h"
@@ -18,19 +20,22 @@
 
 // Service includes
 #include "communication/reset_planner.h"
+#include "communication/EnableWaypointPlanner.h"
 
 class StateMachine {
 public:
     StateMachine(ros::NodeHandle& nh);
     ~StateMachine();
+    
+    void setMoveBaseClient(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* client);
 
 private:
     // ROS node handle
     ros::NodeHandle nh_;
     
     // Publishers
-    ros::Publisher can_drive_pub_; // New publisher for boolean drive state
     ros::Publisher driving_state_pub_; // Publisher for DrivingState.msg
+    ros::Publisher cmd_vel_pub_;
     
     // Subscribers
     ros::Subscriber traffic_light_state_sub_; // /perception/traffic_light
@@ -39,9 +44,6 @@ private:
     ros::Subscriber global_path_sub_;
     ros::Subscriber waypoint_path_sub_; // New subscriber for /waypoint_path
     ros::Subscriber cars_sub_; // /perception/cars
-    
-    // Service clients
-    ros::ServiceClient reset_planner_client_;
     
     // Timer for state machine updates
     ros::Timer state_timer_;
@@ -76,6 +78,9 @@ private:
     ros::Time last_traffic_light_msg_time_;
     ros::Time last_cars_msg_time_; // New member variable for cars message time
     
+    // Move base action client
+    actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* move_base_ac_ = nullptr;
+    
     // Callback functions
     void trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg);
     void trafficLightDetectedCallback(const std_msgs::Bool::ConstPtr& msg);
@@ -92,10 +97,11 @@ private:
     std::string stateToString(DrivingState state);
     
     // Helper functions
-    bool isTrafficLightRed();
-    bool isTrafficLightInRange();
+    bool needToStopForTrafficLight();
     bool isEmergencyStopRequired();
+    bool areWaypointsAvailable();
     double calculateDistanceToTrafficLight();
+    bool isTrafficLightGreen(); 
 };
 
 #endif // STATE_MACHINE_H

@@ -2,7 +2,6 @@
 #include <XmlRpcValue.h>
 #include <actionlib/client/simple_action_client.h>
 #include <actionlib_msgs/GoalStatusArray.h>
-#include <communication/DrivingState.h>
 #include <geometry_msgs/PoseStamped.h>
 #include <geometry_msgs/PoseWithCovarianceStamped.h>
 #include <move_base_msgs/MoveBaseAction.h>
@@ -14,6 +13,7 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <communication/DrivingState.h>
 
 namespace {
 constexpr double kWaypointReachedDist = 1.0;  // meters
@@ -343,8 +343,7 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
 // Helper: Main waypoint publishing loop
 void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
                             const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
-                            CostmapBounds* costmap_bounds, CarPose* car_pose,
-                            const communication::DrivingState* driving_state) {
+                            CostmapBounds* costmap_bounds, CarPose* car_pose, const communication::DrivingState* driving_state) {
   if (waypoints.empty()) {
     ROS_ERROR("No valid waypoints loaded. Exiting.");
     return;
@@ -376,13 +375,7 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
       if (success) {
         ++current_waypoint_idx;
       }
-    } else {
-      ROS_INFO_THROTTLE(2.0, "Planner: canDrive is false, initiating stop-and-hold.");
-
-      // 1. Cancel all current goals
-      move_base_ac.cancelAllGoals();
     }
-    
     ros::spinOnce();
     publish_rate.sleep();
   }
@@ -393,7 +386,7 @@ communication::DrivingState driving_state;
 
 // Add callback
 void drivingStateCallback(const communication::DrivingState::ConstPtr& msg) {
-  driving_state = *msg;
+    driving_state = *msg;
 }
 
 int main(int argc, char** argv) {
