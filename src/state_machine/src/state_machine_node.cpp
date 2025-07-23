@@ -57,6 +57,7 @@ StateMachine::~StateMachine() {
 
 void StateMachine::trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg) {
     latest_traffic_light_state_ = msg;
+    last_traffic_light_msg_time_ = ros::Time::now();
     ROS_DEBUG("Traffic light state: %u, detected: %s, distance: %.2f", msg->state, msg->detected ? "true" : "false", msg->distance);
     ROS_INFO_THROTTLE(2.0, "[TrafficLight] State: %u (%s), Detected: %s, Distance: %.2f m", msg->state, 
         (msg->state == communication::TrafficLight::RED ? "RED" : (msg->state == communication::TrafficLight::YELLOW ? "YELLOW" : (msg->state == communication::TrafficLight::GREEN ? "GREEN" : "UNKNOWN"))),
@@ -65,6 +66,7 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLight::
 
 void StateMachine::carsCallback(const communication::Cars::ConstPtr& msg) {
     latest_cars_ = msg;
+    last_cars_msg_time_ = ros::Time::now();
     ROS_DEBUG("Received %lu cars", msg->cars.size());
     ROS_INFO_THROTTLE(2.0, "[Cars] Detected %lu car(s). Closest car distance: %.2f m", msg->cars.size(),
         (msg->cars.empty() ? -1.0 : msg->cars[0].distance));
@@ -87,6 +89,16 @@ void StateMachine::waypointPathCallback(const nav_msgs::Path::ConstPtr& msg) {
 }
 
 void StateMachine::stateTimerCallback(const ros::TimerEvent& event) {
+    // Reset traffic light state if no new data for 4 seconds
+    if (latest_traffic_light_state_ && (ros::Time::now() - last_traffic_light_msg_time_).toSec() > 4.0) {
+        latest_traffic_light_state_.reset();
+        ROS_WARN_THROTTLE(4.0, "No traffic light data received for >4s, resetting state.");
+    }
+    // Reset cars state if no new data for 4 seconds
+    if (latest_cars_ && (ros::Time::now() - last_cars_msg_time_).toSec() > 4.0) {
+        latest_cars_.reset();
+        ROS_WARN_THROTTLE(4.0, "No cars data received for >4s, resetting state.");
+    }
     // Update state based on current conditions
     updateState();
     
@@ -106,7 +118,7 @@ void StateMachine::updateState() {
         new_state = EMERGENCY_STOP;
     }
     // Check for traffic light
-    else if (isTrafficLightRed() && latest_traffic_light_state_->distance < traffic_light_stop_distance_) {
+    else if (isTrafficLightRed() && isTrafficLightInRange()) {
         new_state = STOP_AT_TRAFFIC_LIGHT;
     }
     // If we have waypoints, follow them
@@ -123,15 +135,14 @@ void StateMachine::updateState() {
         transitionToState(new_state);
     }
 
-    ROS_INFO_THROTTLE(1.0, "Current state: %s", current_state_string_.c_str());
 }
 
 void StateMachine::transitionToState(DrivingState new_state) {
-    /*
+    
     ROS_INFO("State transition: %s -> %s", 
              stateToString(current_state_).c_str(), 
              stateToString(new_state).c_str());
-    */
+    
     current_state_ = new_state;
     current_state_string_ = stateToString(new_state);
     // Start/stop controller as needed
@@ -142,14 +153,6 @@ void StateMachine::transitionToState(DrivingState new_state) {
         controller_action_client_->sendGoal(goal);
         controller_running_ = true;
         ROS_INFO("StateMachine: Sent START to controller.");
-    }
-    else if (new_state != FOLLOW_PATH && controller_running_) {
-        control::StartStopGoal goal;
-        goal.start = false;
-        goal.enable_logging = false;
-        controller_action_client_->sendGoal(goal);
-        controller_running_ = false;
-        ROS_INFO("StateMachine: Sent STOP to controller.");
     }
 }
 
@@ -171,6 +174,15 @@ bool StateMachine::isTrafficLightRed() {
     }
     return latest_traffic_light_state_->state == communication::TrafficLight::RED || latest_traffic_light_state_->state == communication::TrafficLight::YELLOW;
 }
+
+bool StateMachine::isTrafficLightInRange() {
+    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
+        return false;
+    }
+    return latest_traffic_light_state_->distance < traffic_light_stop_distance_;
+}
+
+
 
 bool StateMachine::isEmergencyStopRequired() {
     if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_ || !latest_waypoint_path_ || latest_waypoint_path_->poses.empty()) {
@@ -236,4 +248,4 @@ int main(int argc, char** argv) {
     ros::spin();
     
     return 0;
-} 
+}

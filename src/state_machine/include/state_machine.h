@@ -72,6 +72,10 @@ private:
     double emergency_stop_distance_;       // meters
     double state_update_rate_;             // Hz
     
+    // Member variable to track last received traffic light message time
+    ros::Time last_traffic_light_msg_time_;
+    ros::Time last_cars_msg_time_; // New member variable for cars message time
+    
     // Callback functions
     void trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg);
     void trafficLightDetectedCallback(const std_msgs::Bool::ConstPtr& msg);
@@ -89,8 +93,9 @@ private:
     
     // Helper functions
     bool isTrafficLightRed();
+    bool isTrafficLightInRange();
     bool isEmergencyStopRequired();
     double calculateDistanceToTrafficLight();
 };
 
-#endif // STATE_MACHINE_H 
+#endif // STATE_MACHINE_H
