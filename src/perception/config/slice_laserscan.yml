@@ -6,4 +6,4 @@ angle_min: -1.047
 angle_max: 1.047
 angle_increment: 0.01
 range_min: 0.0
-range_max: 25.0
+range_max: 20.0

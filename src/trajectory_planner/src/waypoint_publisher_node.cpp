@@ -67,13 +67,21 @@ std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHa
     double waypoint_x = getXmlRpcNumberAsDouble(waypoint_entry[0]);
     double waypoint_y = getXmlRpcNumberAsDouble(waypoint_entry[1]);
     double waypoint_yaw = 0.0;
-    // Compute yaw to next waypoint (if available)
     if (waypoint_idx < num_waypoints - 1) {
+      // Compute yaw to next waypoint
       XmlRpc::XmlRpcValue& next_waypoint_entry = raw_waypoint_list[waypoint_idx + 1];
       if (next_waypoint_entry.getType() == XmlRpc::XmlRpcValue::TypeArray && next_waypoint_entry.size() >= 2) {
         double next_waypoint_x = getXmlRpcNumberAsDouble(next_waypoint_entry[0]);
         double next_waypoint_y = getXmlRpcNumberAsDouble(next_waypoint_entry[1]);
         waypoint_yaw = std::atan2(next_waypoint_y - waypoint_y, next_waypoint_x - waypoint_x);
+      }
+    } else if (waypoint_idx > 0) {
+      // For the last waypoint, point in the direction from the previous waypoint to this one
+      XmlRpc::XmlRpcValue& prev_waypoint_entry = raw_waypoint_list[waypoint_idx - 1];
+      if (prev_waypoint_entry.getType() == XmlRpc::XmlRpcValue::TypeArray && prev_waypoint_entry.size() >= 2) {
+        double prev_waypoint_x = getXmlRpcNumberAsDouble(prev_waypoint_entry[0]);
+        double prev_waypoint_y = getXmlRpcNumberAsDouble(prev_waypoint_entry[1]);
+        waypoint_yaw = std::atan2(waypoint_y - prev_waypoint_y, waypoint_x - prev_waypoint_x);
       }
     }
     geometry_msgs::PoseStamped waypoint_pose;
@@ -262,13 +270,14 @@ bool isWaypointInCostmap(const geometry_msgs::PoseStamped& wp, const CostmapBoun
 // Helper: Move a pose 10% of the way toward the next waypoint
 geometry_msgs::PoseStamped movePoseTowardNext(const geometry_msgs::PoseStamped& pose,
                                               const geometry_msgs::PoseStamped* next_pose) {
+  const double kMoveFactor = 0.2;
   if (!next_pose)
     return pose;
   geometry_msgs::PoseStamped moved = pose;
   double dx = next_pose->pose.position.x - pose.pose.position.x;
   double dy = next_pose->pose.position.y - pose.pose.position.y;
-  moved.pose.position.x += 0.1 * dx;
-  moved.pose.position.y += 0.1 * dy;
+  moved.pose.position.x += kMoveFactor * dx;
+  moved.pose.position.y += kMoveFactor * dy;
   return moved;
 }
 
@@ -289,9 +298,9 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   const int kMaxProjectionAttempts = 5;
   bool was_projected = false;
   while (!isWaypointInCostmap(goal_pose, costmap_bounds) && projection_attempts < kMaxProjectionAttempts) {
-    ROS_INFO_STREAM("Waypoint " << waypoint_idx
-                                << " (after 10% move or previous projection) is outside costmap bounds at x=" << goal_pose.pose.position.x
-                                << ", y=" << goal_pose.pose.position.y << ". Projecting to border.");
+    ROS_INFO_STREAM(
+        "Waypoint " << waypoint_idx << " (after 10% move or previous projection) is outside costmap bounds at x="
+                    << goal_pose.pose.position.x << ", y=" << goal_pose.pose.position.y << ". Projecting to border.");
     // Use previous waypoint if available, otherwise use the current one as fallback
     const geometry_msgs::PoseStamped& prev_wp = (waypoint_idx > 0) ? waypoints[waypoint_idx - 1] : goal_pose;
     goal_pose = projectToCostmap(prev_wp, goal_pose, costmap_bounds);
@@ -318,8 +327,9 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
     actionlib::SimpleClientGoalState state = move_base_ac.getState();
     ROS_INFO_STREAM("move_base finished with state: " << state.toString());
     if (state == actionlib::SimpleClientGoalState::SUCCEEDED) {
-      ROS_INFO_STREAM("Goal " << waypoint_idx << " reached. " << (was_projected ? "(projected, will retry)" : "Advancing to next waypoint."));
-      return !was_projected; // Only advance if not projected
+      ROS_INFO_STREAM("Goal " << waypoint_idx << " reached. "
+                              << (was_projected ? "(projected, will retry)" : "Advancing to next waypoint."));
+      return !was_projected;  // Only advance if not projected
     } else {
       ROS_WARN_STREAM("Goal " << waypoint_idx << " not reached. State: " << state.toString());
       return false;
