@@ -1,13 +1,13 @@
-#include "state_machine.h"
+#include <actionlib/client/simple_action_client.h>
+#include <angles/angles.h>
+#include <control/StartStopAction.h>
+#include <geometry_msgs/Twist.h>
+#include <nav_msgs/Path.h>
+#include <std_msgs/Bool.h>
+#include <tf/tf.h>
 #include <tf2/LinearMath/Transform.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
-#include <std_msgs/Bool.h>
-#include <nav_msgs/Path.h>
-#include <actionlib/client/simple_action_client.h>
-#include <control/StartStopAction.h>
-#include <tf/tf.h>
-#include <angles/angles.h>
-#include <geometry_msgs/Twist.h>
+#include "state_machine.h"
 
 // Add member variable for action client and last sent command
 std::unique_ptr<actionlib::SimpleActionClient<control::StartStopAction>> controller_action_client_;
@@ -15,409 +15,423 @@ bool controller_running_ = false;
 
 StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
 
-    // Initialize state
-    current_state_ = IDLE;
-    current_state_string_ = "IDLE";
-    
-    // Load parameters from ROS parameter server
-    nh_.param("obstacle_detection_threshold", obstacle_detection_threshold_, 5.0);
-    nh_.param("traffic_light_stop_distance", traffic_light_stop_distance_, 50.0);
-    nh_.param("emergency_stop_distance", emergency_stop_distance_, 10.0);
-    nh_.param("state_update_rate", state_update_rate_, 10.0);
-    
-    // Initialize publishers
-    driving_state_pub_ = nh_.advertise<communication::DrivingState>("/driving_state", 1);
-    cmd_vel_pub_ = nh_.advertise<geometry_msgs::Twist>("/cmd_vel", 1, true);
-    
-    // Initialize subscribers
-    traffic_light_state_sub_ = nh_.subscribe("/perception/traffic_light", 1, &StateMachine::trafficLightStateCallback, this);
-    cars_sub_ = nh_.subscribe("/perception/cars", 1, &StateMachine::carsCallback, this);
-    odometry_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1, &StateMachine::odometryCallback, this);
-    waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this); // New subscriber
-    
-    // Initialize action client for controller
-    controller_action_client_.reset(new actionlib::SimpleActionClient<control::StartStopAction>("/controller_action", true));
-    ROS_INFO("Waiting for controller action server...");
-    controller_action_client_->waitForServer();
-    ROS_INFO("Connected to controller action server.");
+  // Initialize state
+  current_state_ = IDLE;
+  current_state_string_ = "IDLE";
 
-    // Initialize planner mode service client
-    planner_mode_client_ = nh_.serviceClient<communication::SetPlannerMode>("/trajectory_planner/SetPlannerMode");
-    
-    //Sleep to allow subscribers to connect
-    ros::Duration(2.0).sleep();
+  // Load parameters from ROS parameter server
+  nh_.param("obstacle_detection_threshold", obstacle_detection_threshold_, 5.0);
+  nh_.param("traffic_light_stop_distance", traffic_light_stop_distance_, 50.0);
+  nh_.param("emergency_stop_distance", emergency_stop_distance_, 10.0);
+  nh_.param("state_update_rate", state_update_rate_, 10.0);
 
-    // Initialize timer for state machine updates
-    state_timer_ = nh_.createTimer(ros::Duration(1.0 / state_update_rate_), 
-                                  &StateMachine::stateTimerCallback, this);
-    
-    ROS_INFO("State Machine ready!");
+  // Initialize publishers
+  driving_state_pub_ = nh_.advertise<communication::DrivingState>("/driving_state", 1);
+  cmd_vel_pub_ = nh_.advertise<geometry_msgs::Twist>("/cmd_vel", 1, true);
+
+  // Initialize subscribers
+  traffic_light_state_sub_ =
+      nh_.subscribe("/perception/traffic_light", 1, &StateMachine::trafficLightStateCallback, this);
+  cars_sub_ = nh_.subscribe("/perception/cars", 1, &StateMachine::carsCallback, this);
+  odometry_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1, &StateMachine::odometryCallback, this);
+  waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this);  // New subscriber
+
+  // Initialize action client for controller
+  controller_action_client_.reset(
+      new actionlib::SimpleActionClient<control::StartStopAction>("/controller_action", true));
+  ROS_INFO("Waiting for controller action server...");
+  controller_action_client_->waitForServer();
+  ROS_INFO("Connected to controller action server.");
+
+  // Initialize planner mode service client
+  planner_mode_client_ = nh_.serviceClient<communication::SetPlannerMode>("/planner/set_mode");
+
+  //Sleep to allow subscribers to connect
+  ros::Duration(2.0).sleep();
+
+  // Initialize timer for state machine updates
+  state_timer_ = nh_.createTimer(ros::Duration(1.0 / state_update_rate_), &StateMachine::stateTimerCallback, this);
+
+  ROS_INFO("State Machine ready!");
 }
 
 StateMachine::~StateMachine() {
-    ROS_INFO("State Machine destroyed!");
+  ROS_INFO("State Machine destroyed!");
 }
 
 void StateMachine::trafficLightStateCallback(const communication::TrafficLights::ConstPtr& msg) {
-    if (!msg || msg->lights.empty()) {
-        latest_traffic_light_state_.reset();
-        ROS_WARN_THROTTLE(2.0, "No traffic lights detected in message.");
-        return;
+  if (!msg || msg->lights.empty()) {
+    latest_traffic_light_state_.reset();
+    ROS_WARN_THROTTLE(2.0, "No traffic lights detected in message.");
+    return;
+  }
+  // Find the traffic light with the highest confidence, ignoring YELLOW
+  const communication::TrafficLight* best_light = nullptr;
+  for (const auto& light : msg->lights) {
+    if (light.state == communication::TrafficLight::YELLOW)
+      continue;
+    if (!best_light || light.confidence > best_light->confidence) {
+      best_light = &light;
     }
-    // Find the traffic light with the highest confidence, ignoring YELLOW
-    const communication::TrafficLight* best_light = nullptr;
-    for (const auto& light : msg->lights) {
-        if (light.state == communication::TrafficLight::YELLOW) continue;
-        if (!best_light || light.confidence > best_light->confidence) {
-            best_light = &light;
-        }
-    }
-    if (best_light) {
-        // Store as a shared pointer for compatibility
-        latest_traffic_light_state_ = boost::make_shared<communication::TrafficLight>(*best_light);
-        last_traffic_light_msg_time_ = ros::Time::now();
-        ROS_DEBUG("Traffic light state: %u, detected: %s, distance: %.2f, confidence: %.2f", best_light->state, best_light->detected ? "true" : "false", best_light->distance, best_light->confidence);
-        ROS_INFO_THROTTLE(2.0, "[TrafficLight] State: %u (%s), Detected: %s, Distance: %.2f m, Confidence: %.2f", best_light->state, 
-            (best_light->state == communication::TrafficLight::RED ? "RED" : (best_light->state == communication::TrafficLight::YELLOW ? "YELLOW" : (best_light->state == communication::TrafficLight::GREEN ? "GREEN" : "UNKNOWN"))),
-            best_light->detected ? "true" : "false", best_light->distance, best_light->confidence);
-    } else {
-        latest_traffic_light_state_.reset();
-        ROS_WARN_THROTTLE(2.0, "No valid (non-YELLOW) traffic light found in message.");
-    }
+  }
+  if (best_light) {
+    // Store as a shared pointer for compatibility
+    latest_traffic_light_state_ = boost::make_shared<communication::TrafficLight>(*best_light);
+    last_traffic_light_msg_time_ = ros::Time::now();
+    ROS_DEBUG("Traffic light state: %u, detected: %s, distance: %.2f, confidence: %.2f", best_light->state,
+              best_light->detected ? "true" : "false", best_light->distance, best_light->confidence);
+    ROS_INFO_THROTTLE(2.0, "[TrafficLight] State: %u (%s), Detected: %s, Distance: %.2f m, Confidence: %.2f",
+                      best_light->state,
+                      (best_light->state == communication::TrafficLight::RED
+                           ? "RED"
+                           : (best_light->state == communication::TrafficLight::YELLOW
+                                  ? "YELLOW"
+                                  : (best_light->state == communication::TrafficLight::GREEN ? "GREEN" : "UNKNOWN"))),
+                      best_light->detected ? "true" : "false", best_light->distance, best_light->confidence);
+  } else {
+    latest_traffic_light_state_.reset();
+    ROS_WARN_THROTTLE(2.0, "No valid (non-YELLOW) traffic light found in message.");
+  }
 }
 
 void StateMachine::carsCallback(const communication::Cars::ConstPtr& msg) {
-    latest_cars_ = msg;
-    last_cars_msg_time_ = ros::Time::now();
-    ROS_DEBUG("Received %lu cars", msg->cars.size());
-    ROS_INFO_THROTTLE(2.0, "[Cars] Detected %lu car(s). Closest car distance: %.2f m", msg->cars.size(),
-        (msg->cars.empty() ? -1.0 : msg->cars[0].distance));
+  latest_cars_ = msg;
+  last_cars_msg_time_ = ros::Time::now();
+  ROS_DEBUG("Received %lu cars", msg->cars.size());
+  ROS_INFO_THROTTLE(2.0, "[Cars] Detected %lu car(s). Closest car distance: %.2f m", msg->cars.size(),
+                    (msg->cars.empty() ? -1.0 : msg->cars[0].distance));
 }
 
 void StateMachine::odometryCallback(const geometry_msgs::PoseStamped::ConstPtr& msg) {
-    // Store the latest odometry as a PoseStamped (like in waypoint_publisher_node)
-    latest_odometry_ = msg;
-    ROS_DEBUG("Odometry received - Position: (%.2f, %.2f)", msg->pose.position.x, msg->pose.position.y);
+  // Store the latest odometry as a PoseStamped (like in waypoint_publisher_node)
+  latest_odometry_ = msg;
+  ROS_DEBUG("Odometry received - Position: (%.2f, %.2f)", msg->pose.position.x, msg->pose.position.y);
 }
 
 void StateMachine::waypointPathCallback(const nav_msgs::Path::ConstPtr& msg) {
-    latest_waypoint_path_ = msg;
-    ROS_DEBUG("Waypoint path received with %lu poses", msg->poses.size());
+  latest_waypoint_path_ = msg;
+  ROS_DEBUG("Waypoint path received with %lu poses", msg->poses.size());
 }
 
 void StateMachine::stateTimerCallback(const ros::TimerEvent& event) {
-    // Reset traffic light state if no new data for 4 seconds
-    if (latest_traffic_light_state_ && (ros::Time::now() - last_traffic_light_msg_time_).toSec() > 4.0) {
-        latest_traffic_light_state_.reset();
-        ROS_WARN_THROTTLE(4.0, "No traffic light data received for >4s, resetting state.");
-    }
-    // Reset cars state if no new data for 4 seconds
-    if (latest_cars_ && (ros::Time::now() - last_cars_msg_time_).toSec() > 4.0) {
-        latest_cars_.reset();
-        ROS_WARN_THROTTLE(4.0, "No cars data received for >4s, resetting state.");
-    }
-    // Update state based on current conditions
-    updateState();
-    
+  // Reset traffic light state if no new data for 4 seconds
+  if (latest_traffic_light_state_ && (ros::Time::now() - last_traffic_light_msg_time_).toSec() > 4.0) {
+    latest_traffic_light_state_.reset();
+    ROS_WARN_THROTTLE(4.0, "No traffic light data received for >4s, resetting state.");
+  }
+  // Reset cars state if no new data for 4 seconds
+  if (latest_cars_ && (ros::Time::now() - last_cars_msg_time_).toSec() > 4.0) {
+    latest_cars_.reset();
+    ROS_WARN_THROTTLE(4.0, "No cars data received for >4s, resetting state.");
+  }
+  // Update state based on current conditions
+  updateState();
 }
 
 void StateMachine::updateState() {
-    DrivingState new_state = current_state_;
-    
-    //Find out new state based on current conditions
-    switch (current_state_) {
-        case EMERGENCY_STOP:
-            if (isEmergencyStopRequired()) {
-                new_state = EMERGENCY_STOP;
-            } else if (needToStopForTrafficLight()) {
-                new_state = STOP_AT_TRAFFIC_LIGHT;
-            } else if (latest_waypoint_path_ && !latest_waypoint_path_->poses.empty()) {
-                new_state = FOLLOW_PATH;
-            } else {
-                new_state = IDLE;
-            }
-            break;
-        case STOP_AT_TRAFFIC_LIGHT:
-            // Only switch to FOLLOW_PATH if green light is detected
-            if (isTrafficLightGreen()) {
-                new_state = FOLLOW_PATH;
-            } else if (isEmergencyStopRequired()) {
-                new_state = EMERGENCY_STOP;
-            } else {
-                new_state = STOP_AT_TRAFFIC_LIGHT;
-            }
-            break;
-        case FOLLOW_PATH:
-            if (isEmergencyStopRequired()) {
-                new_state = EMERGENCY_STOP;
-            } else if (needToStopForTrafficLight()) {
-                new_state = STOP_AT_TRAFFIC_LIGHT;
-            } else if (!areWaypointsAvailable()) {
-                new_state = IDLE;
-            } else {
-                new_state = FOLLOW_PATH;
-            }
-            break;
-        case IDLE:
-        default:
-            if (isEmergencyStopRequired()) {
-                new_state = EMERGENCY_STOP;
-            } else if (needToStopForTrafficLight()) {
-                new_state = STOP_AT_TRAFFIC_LIGHT;
-            } else if (areWaypointsAvailable()) {
-                new_state = FOLLOW_PATH;
-            } else {
-                new_state = IDLE;
-            }
-            break;
-    }
+  DrivingState new_state = current_state_;
 
-    
+  //Find out new state based on current conditions
+  switch (current_state_) {
+    case EMERGENCY_STOP:
+      if (isEmergencyStopRequired()) {
+        new_state = EMERGENCY_STOP;
+      } else if (needToStopForTrafficLight()) {
+        new_state = STOP_AT_TRAFFIC_LIGHT;
+      } else if (latest_waypoint_path_ && !latest_waypoint_path_->poses.empty()) {
+        new_state = FOLLOW_PATH;
+      } else {
+        new_state = IDLE;
+      }
+      break;
+    case STOP_AT_TRAFFIC_LIGHT:
+      // Only switch to FOLLOW_PATH if green light is detected
+      if (isTrafficLightGreen()) {
+        new_state = FOLLOW_PATH;
+      } else if (isEmergencyStopRequired()) {
+        new_state = EMERGENCY_STOP;
+      } else {
+        new_state = STOP_AT_TRAFFIC_LIGHT;
+      }
+      break;
+    case FOLLOW_PATH:
+      if (isEmergencyStopRequired()) {
+        new_state = EMERGENCY_STOP;
+      } else if (needToStopForTrafficLight()) {
+        new_state = STOP_AT_TRAFFIC_LIGHT;
+      } else if (!areWaypointsAvailable()) {
+        new_state = IDLE;
+      } else {
+        new_state = FOLLOW_PATH;
+      }
+      break;
+    case IDLE:
+    default:
+      if (isEmergencyStopRequired()) {
+        new_state = EMERGENCY_STOP;
+      } else if (needToStopForTrafficLight()) {
+        new_state = STOP_AT_TRAFFIC_LIGHT;
+      } else if (areWaypointsAvailable()) {
+        new_state = FOLLOW_PATH;
+      } else {
+        new_state = IDLE;
+      }
+      break;
+  }
 
-    // Publish and transition to new state if different 
-    if (new_state != current_state_) {
-        transitionToState(new_state);
-    }
-
+  // Publish and transition to new state if different
+  if (new_state != current_state_) {
+    transitionToState(new_state);
+  }
 }
 
 // Helper to check for green light
 bool StateMachine::isTrafficLightGreen() {
-    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-        return true;
-    }
-    if(latest_traffic_light_state_->state == communication::TrafficLight::GREEN) {
-        ROS_INFO_THROTTLE(2.0, "Traffic light is GREEN, can proceed.");
-        return true;
-    }
-    return false;
+  if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
+    return true;
+  }
+  if (latest_traffic_light_state_->state == communication::TrafficLight::GREEN) {
+    ROS_INFO_THROTTLE(2.0, "Traffic light is GREEN, can proceed.");
+    return true;
+  }
+  return false;
 }
 
 bool StateMachine::areWaypointsAvailable() {
-    return latest_waypoint_path_ && !latest_waypoint_path_->poses.empty();
+  return latest_waypoint_path_ && !latest_waypoint_path_->poses.empty();
 }
 
 void StateMachine::setMoveBaseClient(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* client) {
-    move_base_ac_ = client;
+  move_base_ac_ = client;
 }
 
 void StateMachine::transitionToState(DrivingState new_state) {
-    ROS_INFO("State transition: %s -> %s", 
-             stateToString(current_state_).c_str(), 
-             stateToString(new_state).c_str());
-             
-             
-             // Start controller if entering FOLLOW_PATH
-    if (!controller_running_ && new_state == FOLLOW_PATH) {
-        startController();
-    }
-    
-    if (new_state == FOLLOW_PATH || new_state == IDLE) {
-        // Call SetPlannerMode service in trajectory_planner with mode_name="STRICT"
-        communication::SetPlannerMode srv;
-        srv.request.mode_name = "LOOSE";
-        if (planner_mode_client_.call(srv)) {
-            if (srv.response.success) {
-                ROS_INFO_THROTTLE(2.0,"SetPlannerMode service called successfully: LOOSE mode enabled.");
-            } else {
-                ROS_WARN_THROTTLE(2.0,"SetPlannerMode service responded but failed to set mode: %s.", srv.response.message.c_str());
-            }
-        } else {
-            ROS_ERROR("Failed to call SetPlannerMode service in trajectory_planner.");
-        }
-    }   
-    
-    // If leaving FOLLOW_PATH, stop the car
-    if (new_state == STOP_AT_TRAFFIC_LIGHT && move_base_ac_) {
-        //Cancel all goals of move_base in trajectory planner
-        move_base_ac_->cancelAllGoals();
-        // Call SetPlannerMode service in trajectory_planner with mode_name="STRICT"
-        communication::SetPlannerMode srv;
-        srv.request.mode_name = "STRICT";
-        if (planner_mode_client_.call(srv)) {
-            if (srv.response.success) {
-                ROS_INFO_THROTTLE(2.0,"SetPlannerMode service called successfully: STRICT mode enabled.");
-            } else {
-                ROS_WARN_THROTTLE(2.0,"SetPlannerMode service responded but failed to set mode: %s. Forcing stop!", srv.response.message.c_str());
-            }
-        } else {
-            ROS_ERROR("Failed to call SetPlannerMode service in trajectory_planner. Forcing stop!");
-        }
-        sendStopAtRedLightGoal();
-    }    
-    
-    // If leaving FOLLOW_PATH, stop the car
-    if (new_state == EMERGENCY_STOP && move_base_ac_) {
-        //Cancel all goals of move_base in trajectory planner
-        move_base_ac_->cancelAllGoals();
-        forceStopCar();
-    }
+  ROS_INFO("State transition: %s -> %s", stateToString(current_state_).c_str(), stateToString(new_state).c_str());
 
-    current_state_ = new_state;
-    current_state_string_ = stateToString(new_state);
-    
-    publishState(current_state_);
+  // Start controller if entering FOLLOW_PATH
+  if (!controller_running_ && new_state == FOLLOW_PATH) {
+    startController();
+  }
+
+  if (new_state == FOLLOW_PATH || new_state == IDLE) {
+    // Call SetPlannerMode service in trajectory_planner with mode_name="STRICT"
+    communication::SetPlannerMode srv;
+    srv.request.mode_name = "LOOSE";
+    if (planner_mode_client_.call(srv)) {
+      if (srv.response.success) {
+        ROS_INFO_THROTTLE(2.0, "SetPlannerMode service called successfully: LOOSE mode enabled.");
+      } else {
+        ROS_WARN_THROTTLE(2.0, "SetPlannerMode service responded but failed to set mode: %s.",
+                          srv.response.message.c_str());
+      }
+    } else {
+      ROS_ERROR("Failed to call SetPlannerMode service in trajectory_planner.");
+    }
+  }
+
+  // If leaving FOLLOW_PATH, stop the car
+  if (new_state == STOP_AT_TRAFFIC_LIGHT && move_base_ac_) {
+    //Cancel all goals of move_base in trajectory planner
+    move_base_ac_->cancelAllGoals();
+    // Call SetPlannerMode service in trajectory_planner with mode_name="STRICT"
+    communication::SetPlannerMode srv;
+    srv.request.mode_name = "STRICT";
+    if (planner_mode_client_.call(srv)) {
+      if (srv.response.success) {
+        ROS_INFO_THROTTLE(2.0, "SetPlannerMode service called successfully: STRICT mode enabled.");
+      } else {
+        ROS_WARN_THROTTLE(2.0, "SetPlannerMode service responded but failed to set mode: %s. Forcing stop!",
+                          srv.response.message.c_str());
+      }
+    } else {
+      ROS_ERROR("Failed to call SetPlannerMode service in trajectory_planner. Forcing stop!");
+    }
+    sendStopAtRedLightGoal();
+  }
+
+  // If leaving FOLLOW_PATH, stop the car
+  if (new_state == EMERGENCY_STOP && move_base_ac_) {
+    //Cancel all goals of move_base in trajectory planner
+    move_base_ac_->cancelAllGoals();
+    forceStopCar();
+  }
+
+  current_state_ = new_state;
+  current_state_string_ = stateToString(new_state);
+
+  publishState(current_state_);
 }
 
 void StateMachine::publishState(DrivingState state) {
-    communication::DrivingState driving_state_msg;
-    driving_state_msg.state = static_cast<uint8_t>(state);
-    driving_state_msg.state_name = current_state_string_;
-    driving_state_msg.canDrive = (state == FOLLOW_PATH);
-    driving_state_pub_.publish(driving_state_msg);
+  communication::DrivingState driving_state_msg;
+  driving_state_msg.state = static_cast<uint8_t>(state);
+  driving_state_msg.state_name = current_state_string_;
+  driving_state_msg.canDrive = (state == FOLLOW_PATH);
+  driving_state_pub_.publish(driving_state_msg);
 }
 
 void StateMachine::startController() {
-    control::StartStopGoal goal;
-    goal.start = true;
-    goal.enable_logging = false;
-    controller_action_client_->sendGoal(goal);
-    controller_running_ = true;
-    ROS_INFO("StateMachine: Sent START to controller.");
+  control::StartStopGoal goal;
+  goal.start = true;
+  goal.enable_logging = false;
+  controller_action_client_->sendGoal(goal);
+  controller_running_ = true;
+  ROS_INFO("StateMachine: Sent START to controller.");
 }
 
 void StateMachine::sendStopAtRedLightGoal() {
-    if (!move_base_ac_ || !latest_odometry_  || !latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-        std::string missing;
-        if (!move_base_ac_) missing += "move_base_ac_ ";
-        if (!latest_odometry_) missing += "odometry ";
-        if (!latest_traffic_light_state_) missing += "traffic_light_state ";
-        else if (!latest_traffic_light_state_->detected) missing += "traffic_light_detected ";
-        ROS_WARN_THROTTLE(2.0, "Cannot send stop-at-red-light goal: missing data: %s", missing.c_str());
-        forceStopCar();
-        return;
-    }
-    
-    double stop_distance = latest_traffic_light_state_->distance;
-    if (stop_distance < 0.1 || stop_distance > traffic_light_stop_distance_) {
-        ROS_WARN_THROTTLE(2.0,"Invalid traffic light distance: %.2f . Force stop!", stop_distance);
-        forceStopCar();
-        return;
-    }
+  if (!move_base_ac_ || !latest_odometry_ || !latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
+    std::string missing;
+    if (!move_base_ac_)
+      missing += "move_base_ac_ ";
+    if (!latest_odometry_)
+      missing += "odometry ";
+    if (!latest_traffic_light_state_)
+      missing += "traffic_light_state ";
+    else if (!latest_traffic_light_state_->detected)
+      missing += "traffic_light_detected ";
+    ROS_WARN_THROTTLE(2.0, "Cannot send stop-at-red-light goal: missing data: %s", missing.c_str());
+    forceStopCar();
+    return;
+  }
 
-    // Get current pose
-    const auto& ego_pose = latest_odometry_->pose;
-    double ego_x = ego_pose.position.x;
-    double ego_y = ego_pose.position.y;
-    double ego_yaw = tf::getYaw(ego_pose.orientation);
+  double stop_distance = latest_traffic_light_state_->distance;
+  if (stop_distance < 0.1 || stop_distance > traffic_light_stop_distance_) {
+    ROS_WARN_THROTTLE(2.0, "Invalid traffic light distance: %.2f . Force stop!", stop_distance);
+    forceStopCar();
+    return;
+  }
 
-    // Stop a bit before the light
-    double stop_margin = 10.0; // meters before the light
-    double goal_distance = std::max(0.0, stop_distance - stop_margin);
+  // Get current pose
+  const auto& ego_pose = latest_odometry_->pose;
+  double ego_x = ego_pose.position.x;
+  double ego_y = ego_pose.position.y;
+  double ego_yaw = tf::getYaw(ego_pose.orientation);
 
-    // Compute goal position in front of the car
-    double goal_x = ego_x + goal_distance * std::cos(ego_yaw);
-    double goal_y = ego_y + goal_distance * std::sin(ego_yaw);
+  // Stop a bit before the light
+  double stop_margin = 10.0;  // meters before the light
+  double goal_distance = std::max(0.0, stop_distance - stop_margin);
 
-    move_base_msgs::MoveBaseGoal goal;
-    goal.target_pose.header.frame_id = latest_odometry_->header.frame_id;
-    goal.target_pose.header.stamp = ros::Time::now();
-    goal.target_pose.pose.position.x = goal_x;
-    goal.target_pose.pose.position.y = goal_y;
-    goal.target_pose.pose.position.z = 0.0;
-    goal.target_pose.pose.orientation = tf::createQuaternionMsgFromYaw(ego_yaw);
+  // Compute goal position in front of the car
+  double goal_x = ego_x + goal_distance * std::cos(ego_yaw);
+  double goal_y = ego_y + goal_distance * std::sin(ego_yaw);
 
-    // Send goal to move_base
-    move_base_ac_->sendGoal(goal);
-    ROS_INFO_THROTTLE(2.0,"Sent stop-at-red-light goal to move_base: (%.2f, %.2f), yaw=%.2f, stop_distance=%.2f", goal_x, goal_y, ego_yaw, stop_distance);
+  move_base_msgs::MoveBaseGoal goal;
+  goal.target_pose.header.frame_id = latest_odometry_->header.frame_id;
+  goal.target_pose.header.stamp = ros::Time::now();
+  goal.target_pose.pose.position.x = goal_x;
+  goal.target_pose.pose.position.y = goal_y;
+  goal.target_pose.pose.position.z = 0.0;
+  goal.target_pose.pose.orientation = tf::createQuaternionMsgFromYaw(ego_yaw);
+
+  // Send goal to move_base
+  move_base_ac_->sendGoal(goal);
+  ROS_INFO_THROTTLE(2.0, "Sent stop-at-red-light goal to move_base: (%.2f, %.2f), yaw=%.2f, stop_distance=%.2f", goal_x,
+                    goal_y, ego_yaw, stop_distance);
 }
 
 void StateMachine::forceStopCar() {
-    geometry_msgs::Twist stop_twist;
-    stop_twist.linear.x = 0.0;
-    stop_twist.angular.z = 0.0;
-    cmd_vel_pub_.publish(stop_twist);
-    ROS_INFO("Force stopped the car by publishing zero velocity.");
+  geometry_msgs::Twist stop_twist;
+  stop_twist.linear.x = 0.0;
+  stop_twist.angular.z = 0.0;
+  cmd_vel_pub_.publish(stop_twist);
+  ROS_INFO("Force stopped the car by publishing zero velocity.");
 }
 
 std::string StateMachine::stateToString(DrivingState state) {
-    switch (state) {
-        case IDLE: return "IDLE";
-        case FOLLOW_PATH: return "FOLLOW_PATH";
-        case STOP_AT_TRAFFIC_LIGHT: return "STOP_AT_TRAFFIC_LIGHT";
-        case EMERGENCY_STOP: return "EMERGENCY_STOP";
-        case ERROR: return "ERROR";
-        default: return "UNKNOWN";
-    }
+  switch (state) {
+    case IDLE:
+      return "IDLE";
+    case FOLLOW_PATH:
+      return "FOLLOW_PATH";
+    case STOP_AT_TRAFFIC_LIGHT:
+      return "STOP_AT_TRAFFIC_LIGHT";
+    case EMERGENCY_STOP:
+      return "EMERGENCY_STOP";
+    case ERROR:
+      return "ERROR";
+    default:
+      return "UNKNOWN";
+  }
 }
-
 
 bool StateMachine::needToStopForTrafficLight() {
-    if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-        return false;
-    }
-    return latest_traffic_light_state_->state == communication::TrafficLight::RED && latest_traffic_light_state_-> distance < traffic_light_stop_distance_;
+  if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
+    return false;
+  }
+  return latest_traffic_light_state_->state == communication::TrafficLight::RED &&
+         latest_traffic_light_state_->distance < traffic_light_stop_distance_;
 }
-
 
 bool StateMachine::isEmergencyStopRequired() {
-    if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_ || !latest_waypoint_path_ || latest_waypoint_path_->poses.empty()) {
-        return false;
+  if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_ || !latest_waypoint_path_ ||
+      latest_waypoint_path_->poses.empty()) {
+    return false;
+  }
+
+  // Get ego position and heading
+  const auto& ego_pose = latest_odometry_->pose;
+  double ego_x = ego_pose.position.x;
+  double ego_y = ego_pose.position.y;
+  double ego_yaw = tf::getYaw(ego_pose.orientation);
+
+  // Use the next waypoint as the reference
+  const auto& next_wp = latest_waypoint_path_->poses.front().pose;
+  double wp_x = next_wp.position.x;
+  double wp_y = next_wp.position.y;
+
+  // Thresholds
+  const double car_on_path_dist = 2.0;         // meters
+  const double car_in_front_angle = M_PI / 4;  // 45 degrees
+
+  for (const auto& car : latest_cars_->cars) {
+    double car_x = car.position.x;
+    double car_y = car.position.y;
+
+    // Distance to next waypoint
+    double dist_to_wp = std::hypot(car_x - wp_x, car_y - wp_y);
+
+    // Vector from ego to car
+    double dx = car_x - ego_x;
+    double dy = car_y - ego_y;
+    double angle_to_car = std::atan2(dy, dx);
+    double angle_diff = std::fabs(angles::shortest_angular_distance(ego_yaw, angle_to_car));
+
+    // Check if car is close to the path and in front
+    if (dist_to_wp < car_on_path_dist && angle_diff < car_in_front_angle) {
+      ROS_WARN_THROTTLE(1.0, "Emergency stop: Car detected on trajectory (dist=%.2f, angle=%.2f deg)", dist_to_wp,
+                        angle_diff * 180.0 / M_PI);
+      return true;
     }
+  }
 
-    // Get ego position and heading
-    const auto& ego_pose = latest_odometry_->pose;
-    double ego_x = ego_pose.position.x;
-    double ego_y = ego_pose.position.y;
-    double ego_yaw = tf::getYaw(ego_pose.orientation);
-
-    // Use the next waypoint as the reference
-    const auto& next_wp = latest_waypoint_path_->poses.front().pose;
-    double wp_x = next_wp.position.x;
-    double wp_y = next_wp.position.y;
-
-    // Thresholds
-    const double car_on_path_dist = 2.0; // meters
-    const double car_in_front_angle = M_PI / 4; // 45 degrees
-
-    for (const auto& car : latest_cars_->cars) {
-        double car_x = car.position.x;
-        double car_y = car.position.y;
-
-        // Distance to next waypoint
-        double dist_to_wp = std::hypot(car_x - wp_x, car_y - wp_y);
-
-        // Vector from ego to car
-        double dx = car_x - ego_x;
-        double dy = car_y - ego_y;
-        double angle_to_car = std::atan2(dy, dx);
-        double angle_diff = std::fabs(angles::shortest_angular_distance(ego_yaw, angle_to_car));
-
-        // Check if car is close to the path and in front
-        if (dist_to_wp < car_on_path_dist && angle_diff < car_in_front_angle) {
-            ROS_WARN_THROTTLE(1.0, "Emergency stop: Car detected on trajectory (dist=%.2f, angle=%.2f deg)", dist_to_wp, angle_diff * 180.0 / M_PI);
-            return true;
-        }
+  // Fallback: original emergency stop logic (e.g., very close car)
+  double min_distance = std::numeric_limits<double>::max();
+  for (const auto& car : latest_cars_->cars) {
+    if (car.isObstacle && car.distance < min_distance) {
+      min_distance = car.distance;
     }
-
-    // Fallback: original emergency stop logic (e.g., very close car)
-    double min_distance = std::numeric_limits<double>::max();
-    for (const auto& car : latest_cars_->cars) {
-        if (car.isObstacle && car.distance < min_distance) {
-            min_distance = car.distance;
-        }
-    }
-    return min_distance < emergency_stop_distance_;
+  }
+  return min_distance < emergency_stop_distance_;
 }
-
 
 // Remove all code related to FollowTrajectoryAction, action client, sendGoal, cancelGoal, and related logic
 // Remove includes for actionlib or FollowTrajectoryAction
 // Remove executeCurrentState logic for sending trajectory goals
 
 int main(int argc, char** argv) {
-    ros::init(argc, argv, "state_machine");
-    ros::NodeHandle nh;
+  ros::init(argc, argv, "state_machine");
+  ros::NodeHandle nh;
 
-    // Create move_base action client and pass to StateMachine
-    actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction> move_base_ac("move_base", true);
-    ROS_INFO("Waiting for move_base action server...");
-    move_base_ac.waitForServer();
-    ROS_INFO("Connected to move_base action server.");
+  // Create move_base action client and pass to StateMachine
+  actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction> move_base_ac("move_base", true);
+  ROS_INFO("Waiting for move_base action server...");
+  move_base_ac.waitForServer();
+  ROS_INFO("Connected to move_base action server.");
 
-    StateMachine state_machine(nh);
-    state_machine.setMoveBaseClient(&move_base_ac);
+  StateMachine state_machine(nh);
+  state_machine.setMoveBaseClient(&move_base_ac);
 
-    ros::spin();
-    return 0;
+  ros::spin();
+  return 0;
 }
