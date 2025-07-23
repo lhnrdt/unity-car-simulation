@@ -1,5 +1,6 @@
 # TrafficLight.msg
 # State of a traffic light
+float32 confidence
 bool detected
 bool isNew
 float32 distance

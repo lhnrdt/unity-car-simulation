@@ -396,7 +396,7 @@ int main(int argc, char** argv) {
   ROS_INFO("Starting waypoint_publisher node...");
 
   const std::string kCarPoseTopic = "/Unity_ROS_message_Rx/OurCar/CoM/pose";
-  const std::string kPathTopic = "waypoint_path";
+  const std::string kPathTopic = "/waypoint_path";
   const std::string kCostmapTopic = "/move_base/global_costmap/costmap";
 
   // Action client for move_base

@@ -64,7 +64,6 @@ find_package(yaml-cpp REQUIRED)
 ## Generate services in the 'srv' folder
 add_service_files(
   FILES
-  SetPlannerMode.srv
 )
 
 ## Generate actions in the 'action' folder
@@ -112,7 +111,7 @@ generate_messages(
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES trajectory_planner
-  CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf message_runtime
+  CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf communication roslib message_runtime
 #  DEPENDS system_lib
 )
 

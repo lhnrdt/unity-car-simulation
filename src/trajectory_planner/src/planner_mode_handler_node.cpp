@@ -1,9 +1,7 @@
-
-
 #include <ros/package.h>
 #include <ros/ros.h>
 #include <std_msgs/String.h>
-#include "trajectory_planner/SetPlannerMode.h"
+#include "communication/SetPlannerMode.h"
 // YAML config support
 #include <dynamic_reconfigure/Config.h>
 #include <dynamic_reconfigure/DoubleParameter.h>
@@ -87,8 +85,8 @@ class PlannerModeHandler {
     mode_pub_.publish(msg);
   }
 
-  bool setModeCallback(trajectory_planner::SetPlannerMode::Request& req,
-                       trajectory_planner::SetPlannerMode::Response& res) {
+  bool setModeCallback(communication::SetPlannerMode::Request& req,
+                       communication::SetPlannerMode::Response& res) {
     std::string requested_mode = req.mode_name;
     if (mode_params_.count(requested_mode)) {
       current_mode_ = requested_mode;

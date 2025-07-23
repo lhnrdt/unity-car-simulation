@@ -9,10 +9,11 @@ find_package(catkin REQUIRED COMPONENTS
   actionlib
   control
   message_runtime
+  trajectory_planner
 )
 
 catkin_package(
-  CATKIN_DEPENDS roscpp std_msgs geometry_msgs communication actionlib control message_runtime
+  CATKIN_DEPENDS roscpp std_msgs geometry_msgs communication actionlib control message_runtime trajectory_planner
 )
 
 include_directories(
@@ -22,4 +23,4 @@ include_directories(
 
 # State machine node
 add_executable(state_machine_node src/state_machine_node.cpp)
-target_link_libraries(state_machine_node ${catkin_LIBRARIES}) 
+target_link_libraries(state_machine_node ${catkin_LIBRARIES})

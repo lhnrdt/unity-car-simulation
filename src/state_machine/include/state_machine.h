@@ -11,9 +11,11 @@
 #include <std_msgs/Float64.h>
 #include <move_base_msgs/MoveBaseAction.h>
 #include <geometry_msgs/Twist.h>
+#include <communication/SetPlannerMode.h>
 
 // Custom message includes
 #include "communication/TrafficLight.h"
+#include "communication/TrafficLights.h"
 #include "communication/DrivingState.h"
 #include "communication/Cars.h"
 
@@ -58,7 +60,7 @@ private:
     // Latest received data
     communication::TrafficLight::ConstPtr latest_traffic_light_state_; // Use the new message
     std_msgs::Bool::ConstPtr latest_traffic_light_detected_;
-    nav_msgs::Odometry::ConstPtr latest_odometry_;
+    geometry_msgs::PoseStamped::ConstPtr latest_odometry_;
     nav_msgs::Path::ConstPtr latest_waypoint_path_; // Store latest waypoints
     communication::Cars::ConstPtr latest_cars_;
     
@@ -74,19 +76,23 @@ private:
     
     // Move base action client
     actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* move_base_ac_ = nullptr;
-    
+    ros::ServiceClient planner_mode_client_;
+
     // Callback functions
-    void trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg);
+    void trafficLightStateCallback(const communication::TrafficLights::ConstPtr& msg);
     void trafficLightDetectedCallback(const std_msgs::Bool::ConstPtr& msg);
-    void odometryCallback(const nav_msgs::Odometry::ConstPtr& msg);
+    void odometryCallback(const geometry_msgs::PoseStamped::ConstPtr& msg);
     void waypointPathCallback(const nav_msgs::Path::ConstPtr& msg); // New callback
     void carsCallback(const communication::Cars::ConstPtr& msg);
     void stateTimerCallback(const ros::TimerEvent& event);
     
     // State machine logic functions
     void updateState();
+    void startController();
     void executeCurrentState();
-    void publishStopCar();
+    void sendStopAtRedLightGoal();
+    void forceStopCar();
+    void publishState(DrivingState state);
     void transitionToState(DrivingState new_state);
     std::string stateToString(DrivingState state);
     

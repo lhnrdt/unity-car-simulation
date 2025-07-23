@@ -30,8 +30,7 @@
         <rosparam command="load" file="$(find perception)/config/pointcloud_processing.yml" />
     </node>
 
-    <!-- State Machine -->
-    <include file="$(find state_machine)/launch/state_machine.launch" />
+    
 
     <!-- Perception -->
     <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
@@ -64,11 +63,16 @@
         <rosparam file="$(find trajectory_planner)/config/global_costmap.yaml" command="load" />
         <remap from="/move_base_simple/goal" to="/next_waypoint" />
     </node>
+    <node pkg="trajectory_planner" type="planner_mode_handler_node" name="planner_mode_handler_node" output="screen"/>
+    
 
     <!-- Control -->
     <node pkg="control" type="PIDcontrol" name="PIDcontrol" output="screen" />
 
     <!-- Visualization -->
     <node pkg="rviz" type="rviz" name="rviz" args="-d $(find autopilot)/rviz/autopilot.rviz" />
+
+    <!-- State Machine -->
+    <include file="$(find state_machine)/launch/state_machine.launch" />
 
 </launch>
