@@ -80,14 +80,24 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
     last_traffic_light_msg_time_ = ros::Time::now();
     ROS_DEBUG("Traffic light state: %u, detected: %s, distance: %.2f, confidence: %.2f", best_light->state,
               best_light->detected ? "true" : "false", best_light->distance, best_light->confidence);
+    std::string color_state;
+    switch (best_light->state) {
+      case communication::TrafficLight::RED:
+        color_state = "\033[1;31mRED\033[0m";
+        break;
+      case communication::TrafficLight::YELLOW:
+        color_state = "\033[1;33mYELLOW\033[0m";
+        break;
+      case communication::TrafficLight::GREEN:
+        color_state = "\033[1;32mGREEN\033[0m";
+        break;
+      default:
+        color_state = "UNKNOWN";
+        break;
+    }
     ROS_INFO_THROTTLE(2.0, "[TrafficLight] State: %u (%s), Detected: %s, Distance: %.2f m, Confidence: %.2f",
-                      best_light->state,
-                      (best_light->state == communication::TrafficLight::RED
-                           ? "RED"
-                           : (best_light->state == communication::TrafficLight::YELLOW
-                                  ? "YELLOW"
-                                  : (best_light->state == communication::TrafficLight::GREEN ? "GREEN" : "UNKNOWN"))),
-                      best_light->detected ? "true" : "false", best_light->distance, best_light->confidence);
+                      best_light->state, color_state.c_str(), best_light->detected ? "true" : "false",
+                      best_light->distance, best_light->confidence);
   } else {
     latest_traffic_light_state_.reset();
     ROS_WARN_THROTTLE(2.0, "No valid (non-YELLOW) traffic light found in message.");
