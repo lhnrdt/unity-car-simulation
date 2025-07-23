@@ -11,16 +11,12 @@ add_message_files(
   FILES
   Car.msg
   Cars.msg
-  Path.msg
   TrafficLight.msg
   DrivingState.msg
-  TrajectoryPoint.msg
-  Trajectory.msg
 )
 
 add_service_files(
   FILES
-  reset_planner.srv
 )
 
 generate_messages(

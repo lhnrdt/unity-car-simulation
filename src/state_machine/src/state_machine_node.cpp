@@ -33,7 +33,6 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
     traffic_light_state_sub_ = nh_.subscribe("/perception/traffic_light", 1, &StateMachine::trafficLightStateCallback, this);
     cars_sub_ = nh_.subscribe("/perception/cars", 1, &StateMachine::carsCallback, this);
     odometry_sub_ = nh_.subscribe("/odometry", 1, &StateMachine::odometryCallback, this);
-    global_path_sub_ = nh_.subscribe("/global_path", 1, &StateMachine::globalPathCallback, this);
     waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this); // New subscriber
     
     // Initialize action client for controller
@@ -77,11 +76,6 @@ void StateMachine::odometryCallback(const nav_msgs::Odometry::ConstPtr& msg) {
               msg->pose.pose.position.x, msg->pose.pose.position.y);
 }
 
-void StateMachine::globalPathCallback(const communication::Path::ConstPtr& msg) {
-    latest_global_path_ = msg;
-    ROS_DEBUG("Global path received with %lu poses", msg->poses.size());
-}
-
 void StateMachine::waypointPathCallback(const nav_msgs::Path::ConstPtr& msg) {
     latest_waypoint_path_ = msg;
     ROS_DEBUG("Waypoint path received with %lu poses", msg->poses.size());
@@ -117,6 +111,7 @@ void StateMachine::updateState() {
             // Remain in EMERGENCY_STOP if emergency persists, else re-evaluate
             if (isEmergencyStopRequired()) {
                 new_state = EMERGENCY_STOP;
+                publishStopCar();
             } else if (needToStopForTrafficLight()) {
                 new_state = STOP_AT_TRAFFIC_LIGHT;
             } else if (latest_waypoint_path_ && !latest_waypoint_path_->poses.empty()) {
@@ -133,6 +128,7 @@ void StateMachine::updateState() {
                 new_state = EMERGENCY_STOP;
             } else {
                 new_state = STOP_AT_TRAFFIC_LIGHT;
+                publishStopCar();
             }
             break;
         case FOLLOW_PATH:
@@ -199,16 +195,23 @@ void StateMachine::transitionToState(DrivingState new_state) {
     }
 
     // If leaving FOLLOW_PATH, stop the car
-    if (current_state_ == FOLLOW_PATH && new_state != FOLLOW_PATH && move_base_ac_) {
+    if (new_state != FOLLOW_PATH && move_base_ac_) {
+        //Cancel all goals of move_base in trajectory planner
         move_base_ac_->cancelAllGoals();
-        // Publish zero velocity to /cmd_vel (initialized to zero)
-        geometry_msgs::Twist stop_twist;
-        cmd_vel_pub_.publish(stop_twist); // All fields default to zero
+        // Publish zero velocity to /cmd_vel to stop car immmediately
+        publishStopCar();
         ROS_INFO("StateMachine: Published zero velocity to /cmd_vel.");
     }    
 
     current_state_ = new_state;
     current_state_string_ = stateToString(new_state);
+}
+
+void StateMachine::publishStopCar() {
+    geometry_msgs::Twist stop_twist;
+    stop_twist.linear.x = 0.0;
+    stop_twist.angular.z = 0.0;
+    cmd_vel_pub_.publish(stop_twist);
 }
 
 std::string StateMachine::stateToString(DrivingState state) {

@@ -14,13 +14,8 @@
 
 // Custom message includes
 #include "communication/TrafficLight.h"
-#include "communication/Path.h"
 #include "communication/DrivingState.h"
 #include "communication/Cars.h"
-
-// Service includes
-#include "communication/reset_planner.h"
-#include "communication/EnableWaypointPlanner.h"
 
 class StateMachine {
 public:
@@ -64,7 +59,6 @@ private:
     communication::TrafficLight::ConstPtr latest_traffic_light_state_; // Use the new message
     std_msgs::Bool::ConstPtr latest_traffic_light_detected_;
     nav_msgs::Odometry::ConstPtr latest_odometry_;
-    communication::Path::ConstPtr latest_global_path_;
     nav_msgs::Path::ConstPtr latest_waypoint_path_; // Store latest waypoints
     communication::Cars::ConstPtr latest_cars_;
     
@@ -85,7 +79,6 @@ private:
     void trafficLightStateCallback(const communication::TrafficLight::ConstPtr& msg);
     void trafficLightDetectedCallback(const std_msgs::Bool::ConstPtr& msg);
     void odometryCallback(const nav_msgs::Odometry::ConstPtr& msg);
-    void globalPathCallback(const communication::Path::ConstPtr& msg);
     void waypointPathCallback(const nav_msgs::Path::ConstPtr& msg); // New callback
     void carsCallback(const communication::Cars::ConstPtr& msg);
     void stateTimerCallback(const ros::TimerEvent& event);
@@ -93,6 +86,7 @@ private:
     // State machine logic functions
     void updateState();
     void executeCurrentState();
+    void publishStopCar();
     void transitionToState(DrivingState new_state);
     std::string stateToString(DrivingState state);
     
