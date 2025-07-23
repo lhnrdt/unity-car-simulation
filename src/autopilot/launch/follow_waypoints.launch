@@ -30,7 +30,7 @@
         <rosparam command="load" file="$(find perception)/config/pointcloud_processing.yml" />
     </node>
 
-    
+
 
     <!-- Perception -->
     <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
@@ -55,7 +55,7 @@
         <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>
         <remap from="scan" to="/slice_scan"/>
     </node>
-    <node pkg="move_base" type="move_base" name="move_base" output="screen">
+    <node pkg="move_base" type="move_base" name="move_base" output="log">
         <rosparam file="$(find trajectory_planner)/config/global_planner.yaml" command="load"/>
         <rosparam file="$(find trajectory_planner)/config/teb_local_planner.yaml" command="load" />
         <rosparam file="$(find trajectory_planner)/config/move_base.yaml" command="load"/>
@@ -64,7 +64,7 @@
         <remap from="/move_base_simple/goal" to="/next_waypoint" />
     </node>
     <node pkg="trajectory_planner" type="planner_mode_handler_node" name="planner_mode_handler_node" output="screen"/>
-    
+
 
     <!-- Control -->
     <node pkg="control" type="PIDcontrol" name="PIDcontrol" output="screen" />
