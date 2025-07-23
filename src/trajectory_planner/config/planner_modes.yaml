@@ -3,9 +3,11 @@ STRICT:
     free_goal_vel: false
     xy_goal_tolerance: 0.8
     yaw_goal_tolerance: 0.1
+    weight_acc_lim_x: 1.2
 
 LOOSE:
   move_base/TebLocalPlannerROS:
     free_goal_vel: true
     xy_goal_tolerance: 5.0
     yaw_goal_tolerance: 0.5
+    weight_acc_lim_x: 0.12

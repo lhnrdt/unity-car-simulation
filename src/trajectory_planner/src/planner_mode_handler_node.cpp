@@ -34,12 +34,14 @@ class PlannerModeHandler {
   std::map<std::string, std::map<std::string, std::map<std::string, ParamValue>>> mode_params_;
 
   // Recursively parse YAML node and fill service_map
-  void parseYamlParams(const YAML::Node& node, const std::string& base_service, std::map<std::string, std::map<std::string, ParamValue>>& service_map) {
+  void parseYamlParams(const YAML::Node& node, const std::string& base_service,
+                       std::map<std::string, std::map<std::string, ParamValue>>& service_map) {
     std::map<std::string, ParamValue> params;
     for (const auto& param : node) {
       std::string key = param.first.as<std::string>();
       if (param.second.IsScalar()) {
-        if (param.second.Tag() == "!!bool" || param.second.as<std::string>() == "true" || param.second.as<std::string>() == "false") {
+        if (param.second.Tag() == "!!bool" || param.second.as<std::string>() == "true" ||
+            param.second.as<std::string>() == "false") {
           params[key] = ParamValue(param.second.as<bool>());
         } else {
           try {
