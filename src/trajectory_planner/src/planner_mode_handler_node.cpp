@@ -33,6 +33,32 @@ class PlannerModeHandler {
   };
   std::map<std::string, std::map<std::string, std::map<std::string, ParamValue>>> mode_params_;
 
+  // Recursively parse YAML node and fill service_map
+  void parseYamlParams(const YAML::Node& node, const std::string& base_service, std::map<std::string, std::map<std::string, ParamValue>>& service_map) {
+    std::map<std::string, ParamValue> params;
+    for (const auto& param : node) {
+      std::string key = param.first.as<std::string>();
+      if (param.second.IsScalar()) {
+        if (param.second.Tag() == "!!bool" || param.second.as<std::string>() == "true" || param.second.as<std::string>() == "false") {
+          params[key] = ParamValue(param.second.as<bool>());
+        } else {
+          try {
+            params[key] = ParamValue(param.second.as<double>());
+          } catch (...) {
+            // fallback to string, but not used in dynamic_reconfigure here
+          }
+        }
+      } else if (param.second.IsMap()) {
+        // Nested group: recurse
+        std::string nested_service = base_service.empty() ? key : base_service + "/" + key;
+        parseYamlParams(param.second, nested_service, service_map);
+      }
+    }
+    if (!params.empty() && !base_service.empty()) {
+      service_map[base_service] = params;
+    }
+  }
+
   void loadParamsFromConfig() {
     std::string config_path = ros::package::getPath("trajectory_planner") + "/config/planner_modes.yaml";
     YAML::Node config = YAML::LoadFile(config_path);
@@ -41,19 +67,7 @@ class PlannerModeHandler {
       std::map<std::string, std::map<std::string, ParamValue>> service_map;
       for (const auto& service : mode.second) {
         std::string service_name = service.first.as<std::string>();
-        std::map<std::string, ParamValue> params;
-        for (const auto& param : service.second) {
-          std::string param_name = param.first.as<std::string>();
-          if (param.second.IsScalar()) {
-            if (param.second.Tag() == "!!bool" || param.second.as<std::string>() == "true" ||
-                param.second.as<std::string>() == "false") {
-              params[param_name] = ParamValue(param.second.as<bool>());
-            } else {
-              params[param_name] = ParamValue(param.second.as<double>());
-            }
-          }
-        }
-        service_map[service_name] = params;
+        parseYamlParams(service.second, service_name, service_map);
       }
       mode_params_[mode_name] = service_map;
     }
