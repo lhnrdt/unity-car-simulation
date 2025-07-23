@@ -15,7 +15,11 @@ find_package(catkin REQUIRED COMPONENTS
   teb_local_planner
   tf
   communication
+  roslib
+  message_generation
 )
+
+find_package(yaml-cpp REQUIRED)
 
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -58,11 +62,10 @@ find_package(catkin REQUIRED COMPONENTS
 # )
 
 ## Generate services in the 'srv' folder
-# add_service_files(
-#   FILES
-#   Service1.srv
-#   Service2.srv
-# )
+add_service_files(
+  FILES
+  SetPlannerMode.srv
+)
 
 ## Generate actions in the 'action' folder
 # add_action_files(
@@ -72,10 +75,10 @@ find_package(catkin REQUIRED COMPONENTS
 # )
 
 ## Generate added messages and services with any dependencies listed here
-# generate_messages(
-#   DEPENDENCIES
-#   geometry_msgs#   nav_msgs
-# )
+generate_messages(
+  DEPENDENCIES
+  std_msgs
+)
 
 ################################################
 ## Declare ROS dynamic reconfigure parameters ##
@@ -109,7 +112,7 @@ find_package(catkin REQUIRED COMPONENTS
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES trajectory_planner
-#  CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf
+  CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf message_runtime
 #  DEPENDS system_lib
 )
 
@@ -141,6 +144,12 @@ add_executable(waypoint_publisher_node src/waypoint_publisher_node.cpp)
 # Add odometry_emulator_node executable
 add_executable(odometry_emulator_node src/odometry_emulator_node.cpp)
 
+# Add planner_mode_handler_node executable
+add_executable(planner_mode_handler_node src/planner_mode_handler_node.cpp)
+target_link_libraries(planner_mode_handler_node
+  ${catkin_LIBRARIES}
+  yaml-cpp
+)
 
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the
@@ -152,6 +161,8 @@ add_executable(odometry_emulator_node src/odometry_emulator_node.cpp)
 add_dependencies(waypoint_publisher_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 add_dependencies(odometry_emulator_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_dependencies(planner_mode_handler_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS} ${PROJECT_NAME}_generate_messages)
 
 
 target_link_libraries(waypoint_publisher_node
