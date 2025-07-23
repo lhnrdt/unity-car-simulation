@@ -1,0 +1,7 @@
+STRICT:
+  move_base/TebLocalPlannerROS:
+    free_goal_vel: false
+
+LOOSE:
+  move_base/TebLocalPlannerROS:
+    free_goal_vel: true

@@ -16,6 +16,7 @@ find_package(catkin REQUIRED COMPONENTS
   tf
   communication
   roslib
+  message_generation
 )
 
 find_package(yaml-cpp REQUIRED)
@@ -61,11 +62,10 @@ find_package(yaml-cpp REQUIRED)
 # )
 
 ## Generate services in the 'srv' folder
-# add_service_files(
-#   FILES
-#   Service1.srv
-#   Service2.srv
-# )
+add_service_files(
+  FILES
+  SetPlannerMode.srv
+)
 
 ## Generate actions in the 'action' folder
 # add_action_files(
@@ -75,10 +75,10 @@ find_package(yaml-cpp REQUIRED)
 # )
 
 ## Generate added messages and services with any dependencies listed here
-# generate_messages(
-#   DEPENDENCIES
-#   geometry_msgs#   nav_msgs
-# )
+generate_messages(
+  DEPENDENCIES
+  std_msgs
+)
 
 ################################################
 ## Declare ROS dynamic reconfigure parameters ##
@@ -112,7 +112,7 @@ find_package(yaml-cpp REQUIRED)
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES trajectory_planner
-#  CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf
+  CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf message_runtime
 #  DEPENDS system_lib
 )
 
@@ -162,7 +162,7 @@ add_dependencies(waypoint_publisher_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${c
 
 add_dependencies(odometry_emulator_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
-add_dependencies(planner_mode_handler_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_dependencies(planner_mode_handler_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS} ${PROJECT_NAME}_generate_messages)
 
 
 target_link_libraries(waypoint_publisher_node
