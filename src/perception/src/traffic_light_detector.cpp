@@ -124,7 +124,6 @@ public:
         // Publish traffic light state as communication/TrafficLight
         communication::TrafficLight tl_msg;
         tl_msg.detected = true;
-        tl_msg.distance = last_traffic_light_distance_;
         tl_msg.state = 3; // UNKNOWN by default
         switch (current_state_.state) {
             case 0: tl_msg.state = communication::TrafficLight::RED; break;
@@ -133,7 +132,7 @@ public:
             default: tl_msg.state = communication::TrafficLight::UNKNOWN; break;
         }
         
-
+        
         // Calculate current detection area
         int current_detection_area = search_region.width * search_region.height;
         
@@ -141,7 +140,7 @@ public:
         new_traffic_light_detected_ = false;
         if (has_detected_region_ && previous_detection_area_ > 0) {
             float area_change_ratio = std::abs(current_detection_area - previous_detection_area_) / 
-                                    static_cast<float>(previous_detection_area_);
+            static_cast<float>(previous_detection_area_);
             
             if (area_change_ratio > area_change_threshold_) {
                 new_traffic_light_detected_ = true;
@@ -151,15 +150,15 @@ public:
         last_detected_region_ = search_region;
         has_detected_region_ = true;
         previous_detection_area_ = current_detection_area;
-
+        
         // Calculate distance to traffic light
-        float traffic_light_distance = -1.0;
+        float traffic_light_distance = 777.0;
         if (depth_received_ && !current_depth_image_.empty()) {
             // Depth camera has same resolution as RGB camera (640x480), so use search_region directly
             // No scaling needed since search_region is already in RGB camera coordinates
             int cx = search_region.x + search_region.width / 2;
             int cy = search_region.y + search_region.height / 2;
-
+            
             // Validate bounds for depth image (should match RGB resolution)
             if (cx >= 0 && cy >= 0 && cx < current_depth_image_.cols && cy < current_depth_image_.rows) {
                 traffic_light_distance = current_depth_image_.at<float>(cy, cx);
@@ -167,16 +166,17 @@ public:
                 traffic_light_distance = traffic_light_distance / 1000.0;
                 // Validate distance value
                 if (std::isnan(traffic_light_distance) || traffic_light_distance <= 0.1 || traffic_light_distance > 50.0) {
-                    traffic_light_distance = -1.0;
+                    traffic_light_distance = 777.0;
                 }
             }
         }
         
         // Store distance for debug display
         last_traffic_light_distance_ = traffic_light_distance;
-
+        
         // Publish new traffic light detection
         tl_msg.isNew = new_traffic_light_detected_;
+        tl_msg.distance = last_traffic_light_distance_;
         traffic_light_pub_.publish(tl_msg);
         
         // Publish annotated image
