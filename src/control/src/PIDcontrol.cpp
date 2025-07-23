@@ -69,8 +69,8 @@ class PIDControllerNode {
   bool drive_forward_mode_ = false;
   double drive_forward_start_x_ = 0.0;
   double drive_forward_start_y_ = 0.0;
-  double drive_forward_distance_ = 10.0;  // meters
-  double drive_forward_speed_ = 2.0;      // m/s
+  double drive_forward_distance_ = 5.0;  // meters
+  double drive_forward_speed_ = 7.0;      // m/s
   std::unique_ptr<ActionServerType> action_server_;
   void actionCallback() {
     auto goal = action_server_->acceptNewGoal();

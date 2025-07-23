@@ -1,6 +1,7 @@
 GlobalPlanner:
   allow_unknown: false
   robot_base_frame: OurCar/INS
-  lethal_cost: 250.0
-  neutral_cost: 140.0
-  orientation_mode: 2 # interpolate
+  lethal_cost: 240.0
+  neutral_cost: 100.0
+  orientation_mode: 2
+  cost_factor: 1.0

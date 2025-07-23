@@ -1,6 +1,6 @@
 # Parameters for octomap_server_node
 frame_id: world
-resolution: 0.5
+resolution: 0.8
 sensor_model:
   max_range: 60.0
   hit: 0.8

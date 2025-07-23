@@ -5,7 +5,7 @@ waypoints:
   - [-36.5, 52.5] # up-left
   - [46.0, 52.5] # up mid-left
   - [122.4, 52.5] # up mid-right
-  - [205.0, 50.3] # up right
+  - [205.0, 52.5] # up right
   - [222.5, 45.8] # up right  # [229.3, 52.5]
   - [229.3, 28.0]
   - [229.3, 3.4] # down right
