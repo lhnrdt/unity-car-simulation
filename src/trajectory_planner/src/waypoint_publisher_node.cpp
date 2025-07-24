@@ -2,6 +2,7 @@
 #include <XmlRpcValue.h>
 #include <actionlib/client/simple_action_client.h>
 #include <actionlib_msgs/GoalStatusArray.h>
+#include <communication/DrivingState.h>
 #include <geometry_msgs/PoseStamped.h>
 #include <geometry_msgs/PoseWithCovarianceStamped.h>
 #include <move_base_msgs/MoveBaseAction.h>
@@ -13,7 +14,6 @@
 #include <cmath>
 #include <string>
 #include <vector>
-#include <communication/DrivingState.h>
 
 namespace {
 constexpr double kWaypointReachedDist = 1.0;  // meters
@@ -115,8 +115,12 @@ void publishFullPath(const ros::Publisher& path_pub, const std::vector<geometry_
   full_path_msg.header.frame_id = kFrameId;
   full_path_msg.header.stamp = ros::Time::now();
   full_path_msg.poses = waypoints;
+  if (!waypoints.empty()) {
+    // Add the first waypoint again at the end to close the loop
+    full_path_msg.poses.push_back(waypoints.front());
+  }
   path_pub.publish(full_path_msg);
-  ROS_INFO_STREAM("Published full route as nav_msgs::Path with " << waypoints.size() << " waypoints");
+  ROS_INFO_STREAM("Published full route as nav_msgs::Path with " << full_path_msg.poses.size() << " poses (loop closed)");
 }
 
 // Publishes the next waypoint
@@ -343,7 +347,8 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
 // Helper: Main waypoint publishing loop
 void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
                             const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
-                            CostmapBounds* costmap_bounds, CarPose* car_pose, const communication::DrivingState* driving_state) {
+                            CostmapBounds* costmap_bounds, CarPose* car_pose,
+                            const communication::DrivingState* driving_state) {
   if (waypoints.empty()) {
     ROS_ERROR("No valid waypoints loaded. Exiting.");
     return;
@@ -369,12 +374,25 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
     publish_rate.sleep();
   }
 
-  while (ros::ok() && current_waypoint_idx < waypoints.size()) {
-    if (driving_state->canDrive) {
-      bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx);
-      if (success) {
-        ++current_waypoint_idx;
+  bool published_return_to_start = false;
+  while (ros::ok()) {
+    if (current_waypoint_idx < waypoints.size()) {
+      if (driving_state->canDrive) {
+        bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx);
+        if (success) {
+          ++current_waypoint_idx;
+        }
       }
+    } else if (!published_return_to_start) {
+      ROS_INFO("All waypoints reached. Returning to start (publishing first waypoint again once)...");
+      if (driving_state->canDrive) {
+        bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, 0);
+        if (success) {
+          published_return_to_start = true;
+        }
+      }
+    } else {
+      break;
     }
     ros::spinOnce();
     publish_rate.sleep();
@@ -386,7 +404,7 @@ communication::DrivingState driving_state;
 
 // Add callback
 void drivingStateCallback(const communication::DrivingState::ConstPtr& msg) {
-    driving_state = *msg;
+  driving_state = *msg;
 }
 
 int main(int argc, char** argv) {

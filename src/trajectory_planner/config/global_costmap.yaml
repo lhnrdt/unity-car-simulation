@@ -2,10 +2,8 @@ global_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
   update_frequency: 1.0
-  publish_frequency: 1.0
-  transform_tolerance: 1.0
+  publish_frequency: 2.0
 
-  # footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
   footprint_padding: 0.0
   robot_radius: 0.0
 
@@ -17,7 +15,7 @@ global_costmap:
     map_topic: /projected_map
     subscribe_to_updates: true
     track_unknown_space: false
-    use_maximum: false
+    # use_maximum: false
 
   inflation_layer:
     cost_scaling_factor: 1.0
