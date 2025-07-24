@@ -1,5 +1,7 @@
+
 cmake_minimum_required(VERSION 3.0.2)
-project(trajectory_planner)
+cmake_policy(SET CMP0048 NEW)
+project(trajectory_planner VERSION 0.0.0)
 
 ## Compile as C++11, supported in ROS Kinetic and newer
 # add_compile_options(-std=c++11)
@@ -64,6 +66,7 @@ find_package(yaml-cpp REQUIRED)
 ## Generate services in the 'srv' folder
 add_service_files(
   FILES
+  SetPlannerMode.srv
 )
 
 ## Generate actions in the 'action' folder
