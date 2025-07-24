@@ -9,6 +9,8 @@
 #include <opencv2/opencv.hpp>
 #include <iomanip>
 #include <sstream>
+#include <communication/TrafficLights.h> // Added for communication::TrafficLights
+#include <communication/TrafficLight.h> // Added for communication::TrafficLight
 
 class TrafficLightDetector {
 private:
@@ -92,13 +94,14 @@ public:
         std::vector<cv::Rect> traffic_light_regions;
         findAllTrafficLightRegions(current_semantic_image_, traffic_light_regions);
         if (traffic_light_regions.empty()) return;
-        // Sort regions by area, largest first
         std::sort(traffic_light_regions.begin(), traffic_light_regions.end(), [](const cv::Rect& a, const cv::Rect& b) {
             return a.area() > b.area();
         });
+        // Prepare message
+        communication::TrafficLights lights_msg;
+        cv::Mat annotated = current_rgb_image_.clone();
         bool published = false;
         for (const auto& semantic_region : traffic_light_regions) {
-            // Scale semantic region to RGB resolution
             float scale_x = static_cast<float>(current_rgb_image_.cols) / current_semantic_image_.cols;
             float scale_y = static_cast<float>(current_rgb_image_.rows) / current_semantic_image_.rows;
             cv::Rect search_region;
@@ -106,7 +109,6 @@ public:
             search_region.y = static_cast<int>(semantic_region.y * scale_y);
             search_region.width = static_cast<int>(semantic_region.width * scale_x);
             search_region.height = static_cast<int>(semantic_region.height * scale_y);
-            // Ensure minimum dimensions
             if (search_region.width <= 0 || search_region.height <= 0) continue;
             int extra_width = static_cast<int>(0.5 * search_region.width);
             int extra_height = static_cast<int>(0.1 * search_region.height);
@@ -116,37 +118,12 @@ public:
             if (search_region.width <= 0 || search_region.height <= 0) continue;
             cv::Mat roi = current_rgb_image_(search_region);
             determineTrafficLightState(roi);
-            if (current_state_.confidence < 0.35) continue; // Ignore if confidence < 35%
-            if (current_state_.confidence < 0.5) continue; // Skip to next if confidence < 50%
-            // --- The rest of the original processDetection logic for publishing ---
-            // Publish traffic light state
-            std_msgs::String state_msg;
-            switch (current_state_.state) {
-                case 0: state_msg.data = "RED"; break;
-                case 1: state_msg.data = "YELLOW"; break;
-                case 2: state_msg.data = "GREEN"; break;
-                default: state_msg.data = "UNKNOWN"; break;
-            }
-            state_pub_.publish(state_msg);
-            // Publish detection status
-            std_msgs::Bool detected_msg;
-            detected_msg.data = true;
-            detected_pub_.publish(detected_msg);
-            // Calculate current detection area
-            int current_detection_area = search_region.width * search_region.height;
-            // Check for new traffic light detection based on area change
-            new_traffic_light_detected_ = false;
-            if (has_detected_region_ && previous_detection_area_ > 0) {
-                float area_change_ratio = std::abs(current_detection_area - previous_detection_area_) / 
-                                        static_cast<float>(previous_detection_area_);
-                if (area_change_ratio > area_change_threshold_) {
-                    new_traffic_light_detected_ = true;
-                }
-            }
-            last_detected_region_ = search_region;
-            has_detected_region_ = true;
-            previous_detection_area_ = current_detection_area;
-            // Calculate distance to traffic light
+            if (current_state_.confidence < 0.35) continue;
+            // Prepare message for this ROI
+            communication::TrafficLight tl_msg;
+            tl_msg.detected = true;
+            tl_msg.state = current_state_.state;
+            tl_msg.confidence = current_state_.confidence;
             float traffic_light_distance = -1.0;
             if (depth_received_ && !current_depth_image_.empty()) {
                 int cx = search_region.x + search_region.width / 2;
@@ -158,17 +135,47 @@ public:
                     }
                 }
             }
-            last_traffic_light_distance_ = traffic_light_distance;
-            std_msgs::Float64 distance_msg;
-            distance_msg.data = last_traffic_light_distance_;
-            distance_pub_.publish(distance_msg);
-            std_msgs::Bool new_traffic_light_msg;
-            new_traffic_light_msg.data = new_traffic_light_detected_;
-            new_traffic_light_pub_.publish(new_traffic_light_msg);
-            publishAnnotatedImage(current_rgb_image_);
+            tl_msg.distance = traffic_light_distance;
+            tl_msg.isNew = false;
+            lights_msg.lights.push_back(tl_msg);
+            // Draw ROI on annotated image
+            cv::rectangle(annotated, search_region, cv::Scalar(0, 255, 0), 2);
+            // Label for state
+            std::string label;
+            if (current_state_.state != 3) {
+                switch (current_state_.state) {
+                    case 0: label = "RED"; break;
+                    case 1: label = "YELLOW"; break;
+                    case 2: label = "GREEN"; break;
+                    default: label = "UNKNOWN"; break;
+                }
+                label += " (" + std::to_string(int(current_state_.confidence * 100)) + "%";
+            } else {
+                label = "UNKNOWN";
+            }
+            if (traffic_light_distance > 0) {
+                std::ostringstream oss;
+                oss << std::fixed << std::setprecision(2) << traffic_light_distance;
+                label += " - " + oss.str() + "m";
+            } else {
+                label += " - No depth";
+            }
+            cv::putText(annotated, label,
+                        {search_region.x, std::max(0, search_region.y - 10)},
+                        cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255,255,255), 2);
             published = true;
-            break; // Only publish the first with confidence >= 0.5
+            // (No break; process all regions)
         }
+        // Publish the message with all detected lights
+        static ros::Publisher lights_pub = nh_.advertise<communication::TrafficLights>("/perception/traffic_light", 1);
+        lights_pub.publish(lights_msg);
+        // Publish the annotated image
+        cv_bridge::CvImage image_msg;
+        image_msg.header.stamp = ros::Time::now();
+        image_msg.header.frame_id = "camera_frame";
+        image_msg.encoding = sensor_msgs::image_encodings::BGR8;
+        image_msg.image = annotated;
+        image_pub_.publish(image_msg.toImageMsg());
         if (!published) {
             has_detected_region_ = false;
         }
