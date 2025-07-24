@@ -56,24 +56,9 @@ include_directories(
 #add_executable(traffic_light_detector src/traffic_light_detector.cpp)
 #target_link_libraries(traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 
-# Build traffic light detector (debugging version)
-add_executable(traffic_light_detector_debug src/traffic_light_detector\ \(debugging\).cpp)
-target_link_libraries(traffic_light_detector_debug ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
-
-# Build tf publisher node
-add_executable(tf_publisher_node src/tf_publisher_node.cpp)
-target_link_libraries(tf_publisher_node ${catkin_LIBRARIES})
-
 # Build car detection node
 add_executable(car_detection src/car_detection.cpp)
 target_link_libraries(car_detection ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
-
-add_executable(extend_map src/extend_map.cpp)
-target_link_libraries(extend_map ${catkin_LIBRARIES})
-add_dependencies(extend_map ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
-
-#add_executable(depth_traffic_light_node src/depth_traffic_light_node.cpp)
-#target_link_libraries(depth_traffic_light_node ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 
 add_executable(unified_traffic_light_detector src/unified_traffic_light_detector.cpp)
 target_link_libraries(unified_traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
