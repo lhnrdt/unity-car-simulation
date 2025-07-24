@@ -1,0 +1,4 @@
+# Parameters for unified traffic light detector
+using_segmentation_image: true
+pixel_threshold: 10
+area_change_threshold: 0.5

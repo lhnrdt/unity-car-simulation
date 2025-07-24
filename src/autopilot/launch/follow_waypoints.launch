@@ -33,12 +33,14 @@
 
 
     <!-- Perception -->
-    <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
-        <rosparam command="load" file="$(find perception)/config/traffic_light_detector.yml" />
-    </node>
+    <node pkg="perception" type="unified_traffic_light_detector" name="unified_traffic_light_detector" output="screen">
+    <rosparam command="load" file="$(find perception)/config/unified_traffic_lights_detector.yml" />
+  </node>
     <node pkg="perception" type="car_detection" name="car_detection" output="screen">
         <rosparam command="load" file="$(find perception)/config/car_detection.yml" />
     </node>
+
+
 
     <!-- Mapping -->
     <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
