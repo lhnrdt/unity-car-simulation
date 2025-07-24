@@ -19,6 +19,7 @@ find_package(catkin REQUIRED COMPONENTS
 )
 
 find_package(OpenCV REQUIRED)
+find_package(Eigen3 REQUIRED)
 
 catkin_package(
   CATKIN_DEPENDS 
@@ -48,11 +49,12 @@ include_directories(
   ${catkin_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
   ${cv_bridge_INCLUDE_DIRS}
+  ${EIGEN3_INCLUDE_DIRS}
 )
 
 # Build traffic light detector
-add_executable(traffic_light_detector src/traffic_light_detector.cpp)
-target_link_libraries(traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
+#add_executable(traffic_light_detector src/traffic_light_detector.cpp)
+#target_link_libraries(traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 
 # Build traffic light detector (debugging version)
 add_executable(traffic_light_detector_debug src/traffic_light_detector\ \(debugging\).cpp)
@@ -69,4 +71,10 @@ target_link_libraries(car_detection ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 add_executable(extend_map src/extend_map.cpp)
 target_link_libraries(extend_map ${catkin_LIBRARIES})
 add_dependencies(extend_map ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+#add_executable(depth_traffic_light_node src/depth_traffic_light_node.cpp)
+#target_link_libraries(depth_traffic_light_node ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
+
+add_executable(unified_traffic_light_detector src/unified_traffic_light_detector.cpp)
+target_link_libraries(unified_traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 

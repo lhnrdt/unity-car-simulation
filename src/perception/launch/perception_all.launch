@@ -43,9 +43,17 @@
 
 
   <!-- Normal traffic light detector -->
-
+  <!--
   <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
     <param name="use_semantic_camera" value="true"/>
+    <param name="pixel_threshold" value="10"/>
+    <param name="area_change_threshold" value="0.5"/>
+  </node>
+  -->
+
+  <!-- Unified traffic light detector node -->
+  <node pkg="perception" type="unified_traffic_light_detector" name="unified_traffic_light_detector" output="screen">
+    <param name="using_segmentation_image" value="false"/>
     <param name="pixel_threshold" value="10"/>
     <param name="area_change_threshold" value="0.5"/>
   </node>
@@ -79,6 +87,9 @@
     <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
   </node>
 
+  <!--
+  <node pkg="perception" type="depth_traffic_light_node" name="depth_traffic_light_node" output="screen"/>
+  -->
 
   <node pkg="perception" type="extend_map" name="extend_map" output="screen"/>
 
