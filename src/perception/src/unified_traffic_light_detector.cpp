@@ -513,11 +513,11 @@ class UnifiedTrafficLightDetector {
         std::string state_text;
         switch (state.state) {
           case communication::TrafficLight::RED:
-            color_viz = cv::Scalar(255, 0, 0);
+            color_viz = cv::Scalar(0, 0, 255);
             state_text = "RED";
             break;
           case communication::TrafficLight::YELLOW:
-            color_viz = cv::Scalar(255, 255, 0);
+            color_viz = cv::Scalar(0, 255, 255);
             state_text = "YELLOW";
             break;
           case communication::TrafficLight::GREEN:
