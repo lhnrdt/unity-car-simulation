@@ -272,7 +272,12 @@ class UnifiedTrafficLightDetector {
       }
       tl_msg.distance = traffic_light_distance;
       tl_msg.isNew = false;
+      
       lights_msg.lights.push_back(tl_msg);
+
+
+
+
       // Draw ROI on annotated image
       cv::rectangle(annotated, search_region, cv::Scalar(0, 255, 0), 2);
       // Label for state

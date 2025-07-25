@@ -31,7 +31,7 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
 
   // Initialize subscribers
   traffic_light_state_sub_ =
-      nh_.subscribe("/perception/traffic_light", 1, &StateMachine::trafficLightStateCallback, this);
+  nh_.subscribe("/perception/traffic_lights", 1, &StateMachine::trafficLightStateCallback, this);
   cars_sub_ = nh_.subscribe("/perception/cars", 1, &StateMachine::carsCallback, this);
   odometry_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1, &StateMachine::odometryCallback, this);
   waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this);  // New subscriber
