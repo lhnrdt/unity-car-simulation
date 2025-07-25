@@ -21,11 +21,18 @@ SegmentationDetector::SegmentationDetector(const Config& cfg, const ros::NodeHan
   // Publisher for detected lights and visualization
   lights_pub_ = nh_.advertise<communication::TrafficLights>(cfg.traffic_lights_topic, 1);
   vis_pub_ = it_.advertise("vis_img", 1);
+  // Throttle processing rate from configuration
+  throttle_interval_ = ros::Duration(1.0 / cfg_.throttle_rate);
+  last_process_time_ = ros::Time(0);
 }
 
 void SegmentationDetector::all_images_received_callback(const sensor_msgs::ImageConstPtr& semantic_msg,
                                                         const sensor_msgs::ImageConstPtr& rgb_msg,
                                                         const sensor_msgs::ImageConstPtr& depth_msg) {
+  // Throttle callback invocation
+  ros::Time now = ros::Time::now();
+  if ((now - last_process_time_) < throttle_interval_) return;
+  last_process_time_ = now;
 
   // Convert ROS images to OpenCV format
   // semantic camera publishes color-coded segmentation (BGR8)

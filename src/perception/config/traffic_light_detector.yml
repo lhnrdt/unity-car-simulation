@@ -1,4 +1,5 @@
 # Parameters for traffic_light_detector
+throttle_rate: 10.0 # processing throttle rate (Hz)
 use_semantic: true # whether to use semantic segmentation camera
 pixel_threshold: 10 # min semantic pixels before region finding
 min_confidence: 0.35 # min probability for semantic segmentation

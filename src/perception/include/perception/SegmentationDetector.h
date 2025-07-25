@@ -50,6 +50,9 @@ class SegmentationDetector {
 
   ros::Publisher lights_pub_;
   image_transport::Publisher vis_pub_;
+  // Throttle control
+  ros::Time last_process_time_;
+  ros::Duration throttle_interval_;
 };
 }  // namespace traffic_light
 }  // namespace perception

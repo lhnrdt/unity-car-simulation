@@ -31,6 +31,8 @@ struct Config {
   std::string camera_info_left_topic;
   std::string camera_info_right_topic;
   std::string traffic_lights_topic;
+  // Processing throttle rate in Hz (optional)
+  float throttle_rate;
 
   // Load ALL params from the ~ namespace
   static Config fromRos(const ros::NodeHandle& nh) {
@@ -57,6 +59,7 @@ struct Config {
     nh.param("camera_info_right_topic", c.camera_info_right_topic,
              std::string("/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraRight/camera_info"));
     nh.param("traffic_lights_topic", c.traffic_lights_topic, std::string("/perception/traffic_lights"));
+    nh.param("throttle_rate", c.throttle_rate, 10.0f);
     return c;
   }
 };
