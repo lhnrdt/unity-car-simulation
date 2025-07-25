@@ -39,9 +39,7 @@
     <node pkg="perception" type="traffic_light_detector_node" name="traffic_light_detector_node" output="screen">
         <rosparam command="load" file="$(find perception)/config/traffic_light_detector.yml" />
     </node>
-    <node pkg="perception" type="car_detection" name="car_detection" output="screen">
-        <rosparam command="load" file="$(find perception)/config/car_detection.yml" />
-    </node>
+     <node pkg="perception" type="car_detection" name="car_detection" output="screen"></node>
 
 
 

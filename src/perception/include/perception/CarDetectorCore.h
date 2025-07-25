@@ -6,6 +6,9 @@
 #include <vector>
 #include "perception/Config.h"
 #include "communication/Cars.h"
+#include <tf2_ros/transform_listener.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+
 
 namespace perception {
 namespace carDetection {
@@ -33,6 +36,7 @@ private:
     ros::Publisher masked_depth_pub_;
     ros::Publisher masked_depth_car_pub_;
     ros::Publisher cars_pub_;
+    ros::Publisher marker_pub_;
     ros::Publisher debug_depth_image_pub_;
     ros::Publisher original_depth_image_pub_;
 
@@ -46,6 +50,8 @@ private:
     float area_change_threshold_;
     perception::traffic_light::Config cfg_;
     static float compute_distance(const cv::Rect& bbox, const cv::Mat& depth_img, float min_distance, float max_distance);
+    tf2_ros::Buffer tf_buffer_;
+    tf2_ros::TransformListener tf_listener_;
 };
 
 } // namespace carDetection

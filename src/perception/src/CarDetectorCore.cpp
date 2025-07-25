@@ -10,18 +10,21 @@
 #include "communication/Car.h"
 #include <geometry_msgs/Point.h>
 #include <geometry_msgs/PolygonStamped.h>
+#include <visualization_msgs/Marker.h>
+#include "perception/ImageToWorldProjector.h"
 
 namespace perception {
 namespace carDetection {
 
 CarDetectorCore::CarDetectorCore(const perception::traffic_light::Config& cfg, const ros::NodeHandle& nh)
-    : nh_(nh), it_(nh), cfg_(cfg) {
+    : nh_(nh), it_(nh), cfg_(cfg), tf_buffer_(), tf_listener_(tf_buffer_) {
     nh_.param("pixel_threshold", pixel_threshold_, cfg.pixel_threshold);
     semantic_sub_ = it_.subscribe(cfg.semantic_topic, 1, &CarDetectorCore::semanticCallback, this);
-    rgb_sub_ = it_.subscribe(cfg.rgb_topic, 1, &CarDetectorCore::rgbCallback, this);
+    rgb_sub_ = it_.subscribe(cfg.rgb_left_topic, 1, &CarDetectorCore::rgbCallback, this);
     depth_sub_ = it_.subscribe(cfg.depth_topic, 1, &CarDetectorCore::depthCallback, this);
     debug_image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/image", 1);
     cars_pub_ = nh_.advertise<communication::Cars>("/perception/cars", 1);
+    marker_pub_ = nh_.advertise<visualization_msgs::Marker>("/perception/carDetection/marker", 1);
 }
 
 void CarDetectorCore::semanticCallback(const sensor_msgs::ImageConstPtr& msg) {
@@ -104,33 +107,7 @@ std::vector<CarDetectionResult> CarDetectorCore::findCarsRegion(const cv::Mat& s
 
 void CarDetectorCore::processDetection() {
     auto cars = findCarsRegion(current_semantic_image_, current_depth_image_);
-    if (!cars.empty() && !current_depth_image_.empty()) {
-        cv::Mat depth_vis;
-        double min_val, max_val;
-        cv::minMaxLoc(current_depth_image_, &min_val, &max_val);
-        cv::Mat normalized_depth;
-        if (max_val > min_val) {
-            current_depth_image_.convertTo(normalized_depth, CV_8UC1, 255.0 / (max_val - min_val), -min_val * 255.0 / (max_val - min_val));
-        } else {
-            normalized_depth = cv::Mat::zeros(current_depth_image_.size(), CV_8UC1);
-        }
-        cv::cvtColor(normalized_depth, depth_vis, cv::COLOR_GRAY2BGR);
-        for (const auto& car : cars) {
-            cv::rectangle(depth_vis, car.bbox, cv::Scalar(0, 255, 0), 2);
-            int cx = car.bbox.x + car.bbox.width / 2;
-            int cy = car.bbox.y + car.bbox.height / 2;
-            cv::circle(depth_vis, cv::Point(cx, cy), 5, cv::Scalar(0, 0, 255), -1);
-            std::ostringstream oss;
-            oss << std::fixed << std::setprecision(2) << car.depth << "m";
-            cv::putText(depth_vis, oss.str(), cv::Point(cx + 10, cy), cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0,255,0), 2);
-        }
-        cv_bridge::CvImage depth_msg;
-        depth_msg.header.stamp = ros::Time::now();
-        depth_msg.header.frame_id = "camera_frame";
-        depth_msg.encoding = sensor_msgs::image_encodings::BGR8;
-        depth_msg.image = depth_vis;
-        debug_image_pub_.publish(depth_msg.toImageMsg());
-    }
+
 
     if (!cars.empty()) {
         try {
@@ -157,33 +134,60 @@ void CarDetectorCore::processDetection() {
     }
 
     communication::Cars cars_msg;
+    const float fx = 240.0f; // Replace with your actual camera fx
+    const float fy = 240.0f; // Replace with your actual camera fy
+    const float cx_intr = 320.0f; // Or your actual cx
+    const float cy_intr = 240.0f; // Or your actual cy
     for (const auto& car : cars) {
         communication::Car car_msg;
         car_msg.isObstacle = true;
         car_msg.distance = car.depth;
 
-        // Center of bbox
-        car_msg.position.x = car.bbox.x + car.bbox.width / 2.0;
-        car_msg.position.y = car.bbox.y + car.bbox.height / 2.0;
-        car_msg.position.z = 0.0;
+        // int cx_pix = car.bbox.x + car.bbox.width / 2;
+        // int cy_pix = car.bbox.y + car.bbox.height / 2;
+        // float Z = car.depth;
+        // float X = (cx_pix - cx_intr) * Z / fx;
+        // float Y = (cy_pix - cy_intr) * Z / fy;
+        // geometry_msgs::PointStamped point_cam, point_world;
+        // point_cam.header.frame_id = "OurCar/Sensors/DepthCamera";
+        // point_cam.header.stamp = ros::Time::now();
+        // point_cam.point.x = X;
+        // point_cam.point.y = Y;
+        // point_cam.point.z = Z;
+        // try {
+        //     point_cam.header.stamp = ros::Time(0); // Use latest available
+        //     tf_buffer_.transform(point_cam, point_world, "world", ros::Duration(0.1));
+        //     car_msg.position = point_world.point;
+        // } 
+        // // Bounding box as polygon
+        // geometry_msgs::PolygonStamped poly;
+        // poly.header.stamp = ros::Time::now();
+        // poly.header.frame_id = "camera_frame";
+        // geometry_msgs::Point32 p1, p2, p3, p4;
+        // p1.x = car.bbox.x;                  p1.y = car.bbox.y;                  p1.z = 0;
+        // p2.x = car.bbox.x + car.bbox.width; p2.y = car.bbox.y;                  p2.z = 0;
+        // p3.x = car.bbox.x + car.bbox.width; p3.y = car.bbox.y + car.bbox.height; p3.z = 0;
+        // p4.x = car.bbox.x;                  p4.y = car.bbox.y + car.bbox.height; p4.z = 0;
+        // poly.polygon.points.push_back(p1);
+        // poly.polygon.points.push_back(p2);
+        // poly.polygon.points.push_back(p3);
+        // poly.polygon.points.push_back(p4);
+        // car_msg.bbox = poly;
 
-        // Bounding box as polygon
-        geometry_msgs::PolygonStamped poly;
-        poly.header.stamp = ros::Time::now();
-        poly.header.frame_id = "camera_frame";
-        geometry_msgs::Point32 p1, p2, p3, p4;
-        p1.x = car.bbox.x;                  p1.y = car.bbox.y;                  p1.z = 0;
-        p2.x = car.bbox.x + car.bbox.width; p2.y = car.bbox.y;                  p2.z = 0;
-        p3.x = car.bbox.x + car.bbox.width; p3.y = car.bbox.y + car.bbox.height; p3.z = 0;
-        p4.x = car.bbox.x;                  p4.y = car.bbox.y + car.bbox.height; p4.z = 0;
-        poly.polygon.points.push_back(p1);
-        poly.polygon.points.push_back(p2);
-        poly.polygon.points.push_back(p3);
-        poly.polygon.points.push_back(p4);
-        car_msg.bbox = poly;
+        // Use the new projector
+        static perception::ImageToWorldProjector projector;
+        auto proj_result = projector.projectToWorld(
+            car.bbox, car.depth,
+            "OurCar/Sensors/DepthCamera", "world",
+            ros::Time::now(), tf_buffer_
+        );
+        car_msg.position = proj_result.world_point;
+        car_msg.bbox = proj_result.bbox_poly;
 
         cars_msg.cars.push_back(car_msg);
     }
+    
+  
     cars_pub_.publish(cars_msg);
 }
 

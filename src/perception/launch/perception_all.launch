@@ -30,11 +30,13 @@
     <param name="area_change_threshold" value="0.5"/>
   </node>
 
+  <!-- Robot State Publisher (publishes TF from URDF) -->
+    <param name="robot_description" command="$(find xacro)/xacro '$(find car_description)/car.urdf.xacro'" />
+    <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher" output="screen"/>
 
   <!-- Car detection node -->
 
-  <node pkg="perception" type="car_detection" name="car_detection" output="screen">
-  </node>
+  <node pkg="perception" type="car_detection" name="car_detection" output="screen"></node>
 
   <!-- Octomap server node -->
 
