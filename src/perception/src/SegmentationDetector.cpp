@@ -4,6 +4,7 @@
 #include <opencv2/opencv.hpp>
 #include <sstream>
 #include "perception/TrafficLightImageClassifier.h"
+#include "perception/ImageToWorldProjector.h"
 
 namespace perception {
 namespace traffic_light {
@@ -165,6 +166,16 @@ communication::TrafficLight SegmentationDetector::build_traffic_light_msg(const 
   // compute actual distance using depth image
   tl_msg.distance = state.distance;
   tl_msg.isNew = false;
+
+  // Add projection to world
+ /*static perception::ImageToWorldProjector projector;
+  auto proj_result = projector.projectToWorld(
+      roiRect, state.distance,
+      "OurCar/Sensors/DepthCamera, "world",
+      ros::Time::now(), tf_buffer_ // Make sure tf_buffer_ is accessible here
+  );
+  tl_msg.position = proj_result.world_point;
+  tl_msg.bbox = proj_result.bbox_poly;*/
 
   return tl_msg;
 }

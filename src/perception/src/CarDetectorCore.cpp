@@ -143,36 +143,7 @@ void CarDetectorCore::processDetection() {
         car_msg.isObstacle = true;
         car_msg.distance = car.depth;
 
-        // int cx_pix = car.bbox.x + car.bbox.width / 2;
-        // int cy_pix = car.bbox.y + car.bbox.height / 2;
-        // float Z = car.depth;
-        // float X = (cx_pix - cx_intr) * Z / fx;
-        // float Y = (cy_pix - cy_intr) * Z / fy;
-        // geometry_msgs::PointStamped point_cam, point_world;
-        // point_cam.header.frame_id = "OurCar/Sensors/DepthCamera";
-        // point_cam.header.stamp = ros::Time::now();
-        // point_cam.point.x = X;
-        // point_cam.point.y = Y;
-        // point_cam.point.z = Z;
-        // try {
-        //     point_cam.header.stamp = ros::Time(0); // Use latest available
-        //     tf_buffer_.transform(point_cam, point_world, "world", ros::Duration(0.1));
-        //     car_msg.position = point_world.point;
-        // } 
-        // // Bounding box as polygon
-        // geometry_msgs::PolygonStamped poly;
-        // poly.header.stamp = ros::Time::now();
-        // poly.header.frame_id = "camera_frame";
-        // geometry_msgs::Point32 p1, p2, p3, p4;
-        // p1.x = car.bbox.x;                  p1.y = car.bbox.y;                  p1.z = 0;
-        // p2.x = car.bbox.x + car.bbox.width; p2.y = car.bbox.y;                  p2.z = 0;
-        // p3.x = car.bbox.x + car.bbox.width; p3.y = car.bbox.y + car.bbox.height; p3.z = 0;
-        // p4.x = car.bbox.x;                  p4.y = car.bbox.y + car.bbox.height; p4.z = 0;
-        // poly.polygon.points.push_back(p1);
-        // poly.polygon.points.push_back(p2);
-        // poly.polygon.points.push_back(p3);
-        // poly.polygon.points.push_back(p4);
-        // car_msg.bbox = poly;
+        
 
         // Use the new projector
         static perception::ImageToWorldProjector projector;
