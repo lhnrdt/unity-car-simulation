@@ -1,7 +1,8 @@
 #include "perception/SegmentationDetector.h"
-#include <sstream>
+#include <sensor_msgs/image_encodings.h>
 #include <iomanip>
 #include <opencv2/opencv.hpp>
+#include <sstream>
 #include "perception/TrafficLightImageClassifier.h"
 
 namespace perception {
@@ -10,56 +11,40 @@ namespace traffic_light {
 SegmentationDetector::SegmentationDetector(const Config& cfg, const ros::NodeHandle& nh)
     : cfg_(cfg), nh_(nh), it_(nh_) {
   // Subscribe to semantic, RGB, and depth streams
-  semantic_sub_ = it_.subscribe(cfg.semantic_topic, 1, &SegmentationDetector::semantic_callback, this);
-  rgb_sub_ = it_.subscribe(cfg.rgb_topic, 1, &SegmentationDetector::rgb_callback, this);
-  depth_sub_ = it_.subscribe(cfg.depth_topic, 1, &SegmentationDetector::depth_callback, this);
+  semantic_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::Image>>(nh_, cfg.semantic_topic, 1);
+  rgb_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::Image>>(nh_, cfg.rgb_topic, 1);
+  depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::Image>>(nh_, cfg.depth_topic, 1);
+  // Synchronize the image streams
+  sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), *semantic_sub_, *rgb_sub_,
+                                                                      *depth_sub_);
+  sync_->registerCallback(boost::bind(&SegmentationDetector::all_images_received_callback, this, _1, _2, _3));
   // Publisher for detected lights and visualization
   lights_pub_ = nh_.advertise<communication::TrafficLights>(cfg.traffic_lights_topic, 1);
   vis_pub_ = it_.advertise("vis_img", 1);
-  // Schedule periodic processing at 10 Hz
-  process_timer_ = nh_.createTimer(ros::Duration(0.1), &SegmentationDetector::process, this);
 }
 
-void SegmentationDetector::semantic_callback(const sensor_msgs::ImageConstPtr& msg) {
-  try {
-    semantic_img_ = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::BGR8)->image;
-    semantic_ready_ = true;
-  } catch (cv_bridge::Exception& e) {
-    ROS_ERROR("cv_bridge semantic exception: %s", e.what());
-  }
+void SegmentationDetector::all_images_received_callback(const sensor_msgs::ImageConstPtr& semantic_msg,
+                                                        const sensor_msgs::ImageConstPtr& rgb_msg,
+                                                        const sensor_msgs::ImageConstPtr& depth_msg) {
+
+  // Convert ROS images to OpenCV format
+  // semantic camera publishes color-coded segmentation (BGR8)
+  cv::Mat semantic_img = cv_bridge::toCvCopy(semantic_msg, sensor_msgs::image_encodings::BGR8)->image;
+  cv::Mat rgb_img = cv_bridge::toCvCopy(rgb_msg, sensor_msgs::image_encodings::BGR8)->image;
+  cv::Mat depth_img = cv_bridge::toCvCopy(depth_msg, sensor_msgs::image_encodings::TYPE_16UC1)->image;
+
+  // dispatch to processing function with OpenCV images
+  process(depth_img, rgb_img, semantic_img);
 }
 
-void SegmentationDetector::rgb_callback(const sensor_msgs::ImageConstPtr& msg) {
-  try {
-    rgb_img_ = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::BGR8)->image;
-    rgb_ready_ = true;
-  } catch (cv_bridge::Exception& e) {
-    ROS_ERROR("cv_bridge rgb exception: %s", e.what());
-  }
-}
-
-void SegmentationDetector::depth_callback(const sensor_msgs::ImageConstPtr& msg) {
-  try {
-    depth_img_ = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::TYPE_16UC1)->image;
-    depth_ready_ = true;
-  } catch (cv_bridge::Exception& e) {
-    ROS_ERROR("cv_bridge depth exception: %s", e.what());
-  }
-}
-
-void SegmentationDetector::process(const ros::TimerEvent& event) {
+void SegmentationDetector::process(cv::Mat& depth_img, cv::Mat& rgb_img, cv::Mat& semantic_img) {
   std::vector<cv::Rect> traffic_light_regions;
   communication::TrafficLights traffic_light_msgs;
 
-  cv::Mat annotated_image = rgb_img_.clone();
-
-  // wait until all images are ready
-  if (!semantic_ready_ || !rgb_ready_ || !depth_ready_) {
-    return;
-  }
+  cv::Mat annotated_image = rgb_img.clone();
 
   // Find traffic light regions in the semantic image
-  find_regions(semantic_img_, traffic_light_regions);
+  find_regions(semantic_img, traffic_light_regions);
 
   if (traffic_light_regions.empty())
     return;
@@ -71,7 +56,7 @@ void SegmentationDetector::process(const ros::TimerEvent& event) {
   // Process each traffic light region
   for (const auto& region : traffic_light_regions) {
     communication::TrafficLight tl_msg;
-    if (process_region(region, rgb_img_, depth_img_, semantic_img_, annotated_image, tl_msg)) {
+    if (process_region(region, rgb_img, depth_img, semantic_img, annotated_image, tl_msg)) {
       traffic_light_msgs.lights.push_back(tl_msg);
     }
   }

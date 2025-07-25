@@ -3,6 +3,9 @@
 #include <communication/TrafficLights.h>
 #include <cv_bridge/cv_bridge.h>
 #include <image_transport/image_transport.h>
+#include <message_filters/subscriber.h>
+#include <message_filters/sync_policies/approximate_time.h>
+#include <message_filters/synchronizer.h>
 #include <ros/ros.h>
 #include <sensor_msgs/Image.h>
 #include <opencv2/opencv.hpp>
@@ -18,11 +21,11 @@ class SegmentationDetector {
   SegmentationDetector(const Config& cfg, const ros::NodeHandle& nh);
 
  private:
-  void semantic_callback(const sensor_msgs::ImageConstPtr& msg);
-  void rgb_callback(const sensor_msgs::ImageConstPtr& msg);
-  void depth_callback(const sensor_msgs::ImageConstPtr& msg);
+  void all_images_received_callback(const sensor_msgs::ImageConstPtr& semantic_msg,
+                                    const sensor_msgs::ImageConstPtr& rgb_msg,
+                                    const sensor_msgs::ImageConstPtr& depth_msg);
 
-  void process(const ros::TimerEvent& event);
+  void process(cv::Mat& depth_img, cv::Mat& rgb_img, cv::Mat& semantic_img);
   // Process a single region: returns true and fills out_msg if detection succeeds
   bool process_region(const cv::Rect& region, const cv::Mat& rgb_img, const cv::Mat& depth_img,
                       const cv::Mat& semantic_img, const cv::Mat& annotated_img, communication::TrafficLight& out_msg);
@@ -37,14 +40,16 @@ class SegmentationDetector {
   Config cfg_;
   ros::NodeHandle nh_;
   image_transport::ImageTransport it_;
-  image_transport::Subscriber semantic_sub_;
-  image_transport::Subscriber rgb_sub_;
-  image_transport::Subscriber depth_sub_;
+
+  typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::Image, sensor_msgs::Image, sensor_msgs::Image>
+      SyncPolicy;
+  std::shared_ptr<message_filters::Subscriber<sensor_msgs::Image>> semantic_sub_;
+  std::shared_ptr<message_filters::Subscriber<sensor_msgs::Image>> rgb_sub_;
+  std::shared_ptr<message_filters::Subscriber<sensor_msgs::Image>> depth_sub_;
+  std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> sync_;
+
   ros::Publisher lights_pub_;
   image_transport::Publisher vis_pub_;
-  ros::Timer process_timer_;
-  cv::Mat semantic_img_, rgb_img_, depth_img_;
-  bool semantic_ready_{false}, rgb_ready_{false}, depth_ready_{false};
 };
 }  // namespace traffic_light
 }  // namespace perception
