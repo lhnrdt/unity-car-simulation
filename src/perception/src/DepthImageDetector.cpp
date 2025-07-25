@@ -49,14 +49,22 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
   communication::TrafficLights traffic_light_msgs;
 
   // convert and crop depth_image
-  cv::Mat depth_img_meters = crop_and_process_depth_image(depth_img);
+  cv::Mat depth_normalized;
+  cv::Mat depth_meters_cropped;
+
+  if (!crop_and_process_depth_image(depth_img, depth_meters_cropped, depth_normalized)) {
+    ROS_WARN("Failed to process depth image.");
+    return;  // Skip processing if depth image is invalid
+  }
 
   // create a centered image from left and right images
   cv::Mat center_img = create_center_image(left_img, right_img, depth_img, cam_info_.left_matrix());
-  cv::Mat annotated_image = center_img.clone();  // For visualization
+  cv::Mat annotated_image = left_img.clone();  // For visualization
 
   // Find regions of interest in the depth image
-  find_regions(depth_img_meters, traffic_light_regions);
+  find_regions(depth_normalized, depth_meters_cropped, traffic_light_regions);
+
+  ROS_WARN_STREAM("Detected " << traffic_light_regions.size() << " traffic light regions.");
 
   // Sort regions by area in descending order to prioritize larger regions
   std::sort(traffic_light_regions.begin(), traffic_light_regions.end(),
@@ -77,29 +85,34 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
   vis_msg.header.stamp = ros::Time::now();
   vis_msg.header.frame_id = "camera_frame";  // Adjust as needed
   vis_msg.encoding = sensor_msgs::image_encodings::BGR8;
-  vis_msg.image = center_img;
+  vis_msg.image = annotated_image;
   vis_pub_.publish(vis_msg.toImageMsg());
 }
 
 bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img, const cv::Mat& depth_img,
                                         cv::Mat& annotated_img, communication::TrafficLight& out_msg) {
-  // scale and expand the region from semantic to RGB coords
   // Ensure the region is within bounds
-  if (region.empty())
+  if (region.empty()) {
+    ROS_WARN("Empty region detected, skipping processing.");
     return false;
+  }
 
-  // expand and clamp ROI via helper
-  if (!expand_roi(region, rgb_img.size()))
-    return false;
+  // // expand and clamp ROI via helper
+  if (!expand_roi(region, rgb_img.size())) {
+    ROS_WARN("Failed to expand ROI, skipping processing.");
+    return false;  // Skip processing if ROI expansion fails
+  }
 
   // Extract the region of interest from the RGB image
-  cv::Mat roi = rgb_img(region);
+  cv::Mat roi = annotated_img(region);
   // Classify the traffic light state using the image classifier
   TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
 
   // Discard low-confidence classifications based on config
-  if (current_state.confidence < cfg_.min_confidence)
-    return false;
+  // if (current_state.confidence < cfg_.min_confidence) {
+  //   ROS_WARN("Low confidence classification (%f), skipping region.", current_state.confidence);
+  //   return false;  // Skip processing if confidence is below threshold
+  // }
 
   // calculate distance
   current_state.distance = ImageClassifier::compute_distance(region, depth_img, cfg_);
@@ -110,8 +123,6 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
   // Build and populate the traffic-light message
   out_msg = build_traffic_light_msg(region, current_state, depth_img);
   return true;
-
-  return true;  // Return true if a traffic light was detected
 }
 
 communication::TrafficLight DepthImageDetector::build_traffic_light_msg(const cv::Rect& roiRect,
@@ -177,53 +188,54 @@ void DepthImageDetector::draw_region(const cv::Rect& roiRect, cv::Mat& annotated
   cv::putText(annotated_img, label, roiRect.tl(), cv::FONT_HERSHEY_SIMPLEX, 0.5, draw_color, 1);
 }
 
-void DepthImageDetector::find_regions(const cv::Mat& depth, std::vector<cv::Rect>& regions) const {
+void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_meters_cropped,
+                                      std::vector<cv::Rect>& regions) const {
 
   float min_corner_quality = 0.0001f;
   cv::Mat corners;
-  cv::cornerHarris(depth, corners, 3, 3, 0.04);
+  cv::cornerHarris(depth_normalized, corners, 3, 3, 0.04);
   double max_corners;
   cv::minMaxLoc(corners, nullptr, &max_corners);
 
-  std::vector<cv::Point> corner_coords;
-  cv::Mat valid_depth_mask = (depth > cfg_.min_distance) & (depth < cfg_.max_distance);
+  cv::Mat valid_depth_mask = (depth_meters_cropped > cfg_.min_distance) & (depth_meters_cropped < cfg_.max_distance);
   cv::Mat corner_mask = (corners > min_corner_quality * max_corners) & valid_depth_mask;
+
+  std::vector<cv::Point> corner_coords;
   for (int y = 0; y < corner_mask.rows; ++y)
     for (int x = 0; x < corner_mask.cols; ++x)
       if (corner_mask.at<uchar>(y, x))
         corner_coords.emplace_back(x, y);
-  if (corner_coords.empty())
-    return;
+  if (corner_coords.empty()) {
+    ROS_WARN("No valid corner points found in the depth image.");
+    return;  // No corners found, exit early
+  }
 
-  auto candidates = group_corners_into_candidates(corner_coords, depth.rows);
+  auto candidates = group_corners_into_candidates(corner_coords, depth_normalized.rows);
+
+  ROS_WARN_STREAM("Found " << candidates.size() << " candidate regions in the depth image.");
   std::vector<std::map<std::string, cv::Point>> valid_candidates;
 
+  ROS_WARN_STREAM("Filtering candidates based on depth and size thresholds.");
   for (const auto& candidate : candidates) {
 
-    // Calculate the bounding box and center depth
     std::vector<int> ys, xs;
     for (const auto& pt : candidate) {
       ys.push_back(pt.y);
       xs.push_back(pt.x);
     }
-
     int min_y = *std::min_element(ys.begin(), ys.end());
     int max_y = *std::max_element(ys.begin(), ys.end());
     int min_x = *std::min_element(xs.begin(), xs.end());
     int max_x = *std::max_element(xs.begin(), xs.end());
-
     int center_y = (min_y + max_y) / 2;
     int center_x = (min_x + max_x) / 2;
-
-    float center_depth = depth.at<float>(center_y, center_x);
-
+    float center_depth = depth_meters_cropped.at<float>(center_y, center_x);
     if (center_depth <= 0)
       continue;
-
     int bbox_min_y = min_y + 1, bbox_max_y = max_y, bbox_min_x = min_x + 1, bbox_max_x = max_x;
-
-    if (bbox_min_y < bbox_max_y && bbox_min_x < bbox_max_x && bbox_max_y <= depth.rows && bbox_max_x <= depth.cols) {
-      cv::Mat bbox_region = depth(cv::Range(bbox_min_y, bbox_max_y), cv::Range(bbox_min_x, bbox_max_x));
+    if (bbox_min_y < bbox_max_y && bbox_min_x < bbox_max_x && bbox_max_y <= depth_meters_cropped.rows &&
+        bbox_max_x <= depth_meters_cropped.cols) {
+      cv::Mat bbox_region = depth_meters_cropped(cv::Range(bbox_min_y, bbox_max_y), cv::Range(bbox_min_x, bbox_max_x));
       cv::Mat diff;
       cv::absdiff(bbox_region, center_depth, diff);
       int num_deviating_pixels = cv::countNonZero(diff > 0.35f);
@@ -231,9 +243,6 @@ void DepthImageDetector::find_regions(const cv::Mat& depth, std::vector<cv::Rect
       if (total_pixels > 0 && num_deviating_pixels > 0.1 * total_pixels)
         continue;
     }
-
-    // Use configured traffic light size thresholds
-    // (meters)
     int height_pixels = max_y - min_y, width_pixels = max_x - min_x;
     float fy = cam_info_.left_matrix()(1, 1), fx = cam_info_.left_matrix()(0, 0);
     float height_meters = (height_pixels * center_depth) / fy;
@@ -241,7 +250,7 @@ void DepthImageDetector::find_regions(const cv::Mat& depth, std::vector<cv::Rect
     if (cfg_.min_traffic_light_height <= height_meters && height_meters <= cfg_.max_traffic_light_height &&
         cfg_.min_traffic_light_width <= width_meters && width_meters <= cfg_.max_traffic_light_width) {
       std::map<std::string, cv::Point> cand;
-      int left_percent = int(depth.cols * cfg_.depth_crop_side_ratio);
+      int left_percent = int(depth_normalized.cols * cfg_.depth_crop_side_ratio);
       cand["min"] = cv::Point(left_percent + min_x, min_y);
       cand["max"] = cv::Point(left_percent + max_x, max_y);
       cand["center"] = cv::Point(left_percent + center_x, center_y);
@@ -249,7 +258,10 @@ void DepthImageDetector::find_regions(const cv::Mat& depth, std::vector<cv::Rect
     }
   }
 
+  ROS_WARN_STREAM("Found " << valid_candidates.size() << " valid candidates after filtering.");
   std::vector<std::map<std::string, cv::Point>> approved_candidates;
+
+  ROS_WARN_STREAM("Removing near-duplicates and similar candidates.");
   for (size_t i = 0; i < valid_candidates.size(); ++i) {
     bool skip = false;
     auto& cand = valid_candidates[i];
@@ -277,40 +289,40 @@ void DepthImageDetector::find_regions(const cv::Mat& depth, std::vector<cv::Rect
   for (const auto& cand : approved_candidates) {
     int min_x = cand.at("min").x, min_y = cand.at("min").y;
     int max_x = cand.at("max").x, max_y = cand.at("max").y;
-    if (min_x < 0 || min_y < 0 || max_x >= depth.cols || max_y >= depth.rows)
+    if (min_x < 0 || min_y < 0 || max_x >= depth_normalized.cols || max_y >= depth_normalized.rows)
       continue;  // Skip out-of-bounds candidates
     regions.emplace_back(min_x, min_y, max_x - min_x, max_y - min_y);
   }
 }
 
-cv::Mat DepthImageDetector::crop_and_process_depth_image(const cv::Mat& depth_img) const {
+bool DepthImageDetector::crop_and_process_depth_image(const cv::Mat& depth_img, cv::Mat& depth_meters_cropped,
+                                                      cv::Mat& depth_normalized) const {
 
-  cv::Mat depth_img_meters;
-
+  cv::Mat depth_meters;
   if (depth_img.type() == CV_16U) {
-    depth_img.convertTo(depth_img_meters, CV_32F, 0.001);  // Convert to meters
+    depth_img.convertTo(depth_meters, CV_32F, 0.001);  // Convert to meters
   } else if (depth_img.type() == CV_32F) {
-    depth_img_meters = depth_img;  // Already in meters
+    depth_meters = depth_img;  // Already in meters
   } else {
-    depth_img.convertTo(depth_img_meters, CV_32F);  // Convert to float if needed
+    depth_img.convertTo(depth_meters, CV_32F);  // Convert to float if needed
   }
-
+  float top_percent = 0.45f, side_percent = 0.3f;
   // Crop top and side margins from depth map using configured ratios
-  int crop_height = static_cast<int>(depth_img_meters.rows * cfg_.depth_crop_top_ratio);
-  int crop_start_x = static_cast<int>(depth_img_meters.cols * cfg_.depth_crop_side_ratio);
-  int crop_end_x = static_cast<int>(depth_img_meters.cols * (1.0f - cfg_.depth_crop_side_ratio));
-  cv::Mat depth_meters_cropped = depth_img_meters(cv::Range(0, crop_height), cv::Range(crop_start_x, crop_end_x));
+  int height = depth_img.rows, width = depth_img.cols;
+  int upper_percent = int(height * top_percent);
+  int left_percent = int(width * side_percent);
+  int right_percent = int(width * (1 - side_percent));
+  depth_meters_cropped = depth_meters(cv::Range(0, upper_percent), cv::Range(left_percent, right_percent));
 
   // Validate cropped depth map against configured distance thresholds
   cv::Mat valid_depth_mask = (depth_meters_cropped > cfg_.min_distance) & (depth_meters_cropped < cfg_.max_distance);
   if (cv::countNonZero(valid_depth_mask) == 0)
-    return cv::Mat();
+    return false;
 
-  cv::Mat depth_normalized;
   // Normalize the depth map for visualization
   cv::normalize(depth_meters_cropped, depth_normalized, 0, 255, cv::NORM_MINMAX, CV_8U);
 
-  return depth_normalized;
+  return true;
 }
 
 std::vector<std::vector<cv::Point>> DepthImageDetector::group_corners_into_candidates(
@@ -393,9 +405,10 @@ cv::Mat DepthImageDetector::create_center_image(const cv::Mat& left_img, const c
                                                 const cv::Mat& depth_img,
                                                 const Eigen::Matrix3f& camera_matrix_left) const {
   // Assumes all images are CV_8UC3 except depth_img (CV_32F or CV_16U)
-  const float baseline = cfg_.stereo_baseline;  // mm (from Config)
+  const float baseline = cfg_.stereo_baseline * 1e-3f;  // meters (converted from mm)
   int height = left_img.rows, width = left_img.cols;
   cv::Mat center_img = cv::Mat::zeros(height, width, CV_8UC3);
+
   // Convert depth to float32 if needed
   cv::Mat depth;
   if (depth_img.type() == CV_16U)
@@ -404,15 +417,20 @@ cv::Mat DepthImageDetector::create_center_image(const cv::Mat& left_img, const c
     depth = depth_img;
   else
     depth_img.convertTo(depth, CV_32F);
+
   // Use left camera matrix for shift calculation
   float fx = camera_matrix_left(0, 0);
+
   // Precompute shift for each pixel
   cv::Mat shift = (baseline / (depth + 1e-6f)) * fx / 2.0f;  // shape: (H, W)
+
   // Remap left and right images using both map_x and map_y
   cv::Mat map_x_left(height, width, CV_32FC1);
   cv::Mat map_y_left(height, width, CV_32FC1);
   cv::Mat map_x_right(height, width, CV_32FC1);
   cv::Mat map_y_right(height, width, CV_32FC1);
+
+  // Fill the mapping matrices
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
       float s = shift.at<float>(y, x);
@@ -422,7 +440,10 @@ cv::Mat DepthImageDetector::create_center_image(const cv::Mat& left_img, const c
       map_y_right.at<float>(y, x) = y;
     }
   }
+
+  // Remap left and right images using the computed maps
   cv::Mat left_sampled, right_sampled;
+  // Use cv::remap to sample pixels from left and right images
   cv::remap(left_img, left_sampled, map_x_left, map_y_left, cv::INTER_LINEAR, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
   cv::remap(right_img, right_sampled, map_x_right, map_y_right, cv::INTER_LINEAR, cv::BORDER_CONSTANT,
             cv::Scalar(0, 0, 0));

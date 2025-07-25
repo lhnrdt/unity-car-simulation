@@ -407,12 +407,13 @@ class UnifiedTrafficLightDetector {
       cv::Mat valid_depth_mask = (depth_meters_cropped > min_distance) & (depth_meters_cropped < max_distance);
 
       if (cv::countNonZero(valid_depth_mask) == 0)
-        return cv::Mat();
-
-      cv::Mat center_img = CreateCenterImage(rgb_left_img, rgb_right_img, depth_img);
+      return cv::Mat();
       cv::Mat depth_normalized;
-
       cv::normalize(depth_meters_cropped, depth_normalized, 0, 255, cv::NORM_MINMAX, CV_8U);
+
+      
+      cv::Mat center_img = CreateCenterImage(rgb_left_img, rgb_right_img, depth_img);
+
       
       
       
@@ -496,6 +497,7 @@ class UnifiedTrafficLightDetector {
 
 
       cv::Mat vis_img = center_img.clone(), rgb_vis_img = rgb_left_img.clone();
+      
       // Prepare depth debug image
       cv::Mat depth_debug;
       if (depth_img.type() == CV_16U) {
@@ -510,7 +512,12 @@ class UnifiedTrafficLightDetector {
         depth_img.convertTo(depth_debug, CV_8U);
       }
       cv::applyColorMap(depth_debug, depth_debug, cv::COLORMAP_JET);
+
+
+
       for (const auto& cand : approved_candidates) {
+
+        // expand ROI
         int min_x = cand.at("min").x, min_y = cand.at("min").y, max_x = cand.at("max").x, max_y = cand.at("max").y;
         int width = max_x - min_x, height = max_y - min_y;
         int extra_width = static_cast<int>(0.5 * width), extra_height = static_cast<int>(0.1 * height);
@@ -518,8 +525,11 @@ class UnifiedTrafficLightDetector {
         int new_width = std::min(width + extra_width, rgb_vis_img.cols - new_x),
             new_height = std::min(height + extra_height, rgb_vis_img.rows - new_y);
         cv::Rect expanded_box(new_x, new_y, new_width, new_height);
+        
         cv::Mat roi = rgb_vis_img(expanded_box);
+        
         TrafficLightState state = determineTrafficLightState(roi);
+        
         if (state.confidence < 0.5)
           continue;
         cv::rectangle(vis_img, expanded_box, cv::Scalar(0, 255, 255), 2);

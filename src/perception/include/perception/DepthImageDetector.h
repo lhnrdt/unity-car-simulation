@@ -31,7 +31,7 @@ class DepthImageDetector {
   // Process a single candidate region: expand ROI, classify, compute distance, draw, and message
   bool process_region(cv::Rect region, const cv::Mat& rgb_img, const cv::Mat& depth_img, cv::Mat& annotated_img,
                       communication::TrafficLight& out_msg);
-  void find_regions(const cv::Mat& depth, std::vector<cv::Rect>& regions) const;
+  void find_regions(cv::Mat depth_normalized, cv::Mat depth_meters_cropped, std::vector<cv::Rect>& regions) const;
 
   communication::TrafficLight build_traffic_light_msg(const cv::Rect& roiRect, const TrafficLightState& state,
                                                       const cv::Mat& depth_img) const;
@@ -42,7 +42,8 @@ class DepthImageDetector {
 
   cv::Mat create_center_image(const cv::Mat& left_img, const cv::Mat& right_img, const cv::Mat& depth_img,
                               const Eigen::Matrix3f& camera_matrix_left) const;
-  cv::Mat crop_and_process_depth_image(const cv::Mat& depth_img) const;
+  bool crop_and_process_depth_image(const cv::Mat& depth_img, cv::Mat& depth_meters_cropped,
+                                    cv::Mat& depth_normalized) const;
 
   std::vector<std::vector<cv::Point>> group_corners_into_candidates(const std::vector<cv::Point>& corners,
                                                                     int image_height) const;
