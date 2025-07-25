@@ -272,11 +272,8 @@ class UnifiedTrafficLightDetector {
       }
       tl_msg.distance = traffic_light_distance;
       tl_msg.isNew = false;
-      
+
       lights_msg.lights.push_back(tl_msg);
-
-
-
 
       // Draw ROI on annotated image
       cv::rectangle(annotated, search_region, cv::Scalar(0, 255, 0), 2);
@@ -384,6 +381,7 @@ class UnifiedTrafficLightDetector {
   // --- Depth-based detection ---
   // Main processing logic (1:1 copy from original depth_traffic_light_node)
   cv::Mat ProcessImages(const cv::Mat& depth_img, const cv::Mat& rgb_left_img, const cv::Mat& rgb_right_img) {
+
     try {
       communication::TrafficLights lights_msg;
       float min_corner_quality = 0.0001f;
@@ -391,6 +389,7 @@ class UnifiedTrafficLightDetector {
       float min_traffic_light_height = 1.5f, max_traffic_light_height = 2.0f;
       float min_traffic_light_width = 0.35f, max_traffic_light_width = 0.65f;
       float top_percent = 0.45f, side_percent = 0.3f;
+
       cv::Mat depth_meters;
       if (depth_img.type() == CV_16U)
         depth_img.convertTo(depth_meters, CV_32F, 1.0 / 1000.0);
@@ -398,17 +397,26 @@ class UnifiedTrafficLightDetector {
         depth_meters = depth_img;
       else
         depth_img.convertTo(depth_meters, CV_32F);
+
       int height = depth_img.rows, width = depth_img.cols;
       int upper_percent = int(height * top_percent);
       int left_percent = int(width * side_percent);
       int right_percent = int(width * (1 - side_percent));
       cv::Mat depth_meters_cropped = depth_meters(cv::Range(0, upper_percent), cv::Range(left_percent, right_percent));
+
       cv::Mat valid_depth_mask = (depth_meters_cropped > min_distance) & (depth_meters_cropped < max_distance);
+
       if (cv::countNonZero(valid_depth_mask) == 0)
-        return cv::Mat();
-      cv::Mat center_img = CreateCenterImage(rgb_left_img, rgb_right_img, depth_img);
+      return cv::Mat();
       cv::Mat depth_normalized;
       cv::normalize(depth_meters_cropped, depth_normalized, 0, 255, cv::NORM_MINMAX, CV_8U);
+
+      
+      cv::Mat center_img = CreateCenterImage(rgb_left_img, rgb_right_img, depth_img);
+
+      
+      
+      
       cv::Mat corners;
       cv::cornerHarris(depth_normalized, corners, 3, 3, 0.04);
       double max_corners;
@@ -463,6 +471,7 @@ class UnifiedTrafficLightDetector {
           valid_candidates.push_back(cand);
         }
       }
+
       std::vector<std::map<std::string, cv::Point>> approved_candidates;
       for (size_t i = 0; i < valid_candidates.size(); ++i) {
         bool skip = false;
@@ -485,7 +494,10 @@ class UnifiedTrafficLightDetector {
         if (!skip)
           approved_candidates.push_back(cand);
       }
+
+
       cv::Mat vis_img = center_img.clone(), rgb_vis_img = rgb_left_img.clone();
+      
       // Prepare depth debug image
       cv::Mat depth_debug;
       if (depth_img.type() == CV_16U) {
@@ -500,7 +512,12 @@ class UnifiedTrafficLightDetector {
         depth_img.convertTo(depth_debug, CV_8U);
       }
       cv::applyColorMap(depth_debug, depth_debug, cv::COLORMAP_JET);
+
+
+
       for (const auto& cand : approved_candidates) {
+
+        // expand ROI
         int min_x = cand.at("min").x, min_y = cand.at("min").y, max_x = cand.at("max").x, max_y = cand.at("max").y;
         int width = max_x - min_x, height = max_y - min_y;
         int extra_width = static_cast<int>(0.5 * width), extra_height = static_cast<int>(0.1 * height);
@@ -508,8 +525,11 @@ class UnifiedTrafficLightDetector {
         int new_width = std::min(width + extra_width, rgb_vis_img.cols - new_x),
             new_height = std::min(height + extra_height, rgb_vis_img.rows - new_y);
         cv::Rect expanded_box(new_x, new_y, new_width, new_height);
+        
         cv::Mat roi = rgb_vis_img(expanded_box);
+        
         TrafficLightState state = determineTrafficLightState(roi);
+        
         if (state.confidence < 0.5)
           continue;
         cv::rectangle(vis_img, expanded_box, cv::Scalar(0, 255, 255), 2);
@@ -613,7 +633,9 @@ class UnifiedTrafficLightDetector {
       cv_bridge::CvImagePtr depth_ptr = cv_bridge::toCvCopy(depth_msg, sensor_msgs::image_encodings::TYPE_16UC1);
       cv_bridge::CvImagePtr left_ptr = cv_bridge::toCvCopy(left_msg, "bgr8");
       cv_bridge::CvImagePtr right_ptr = cv_bridge::toCvCopy(right_msg, "bgr8");
+
       cv::Mat vis_img = ProcessImages(depth_ptr->image, left_ptr->image, right_ptr->image);
+
       if (!vis_img.empty()) {
         cv_bridge::CvImage vis_msg;
         vis_msg.header = left_msg->header;
@@ -625,6 +647,7 @@ class UnifiedTrafficLightDetector {
       ROS_WARN("cv_bridge exception in DepthSyncCallback: %s", e.what());
     }
   }
+
   // Helper function to group corners into candidate traffic light regions (original geometric/aspect-ratio-based, no structured bindings)
   std::vector<std::vector<cv::Point>> GroupCornersIntoCandidates(const std::vector<cv::Point>& corners,
                                                                  int cropped_img_height) {

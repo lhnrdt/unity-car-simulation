@@ -15,10 +15,12 @@ void CameraInfoManager::subscribe(const Config& cfg, ros::NodeHandle& nh) {
 // Helper to process camera info messages by filling matrix, setting flag, and warning once.
 void CameraInfoManager::process_camera_info(const sensor_msgs::CameraInfoConstPtr& msg, Eigen::Matrix3f& mat,
                                             bool& ok_flag) {
+
   for (int i = 0; i < 9; ++i) {
     mat(i / 3, i % 3) = msg->K[i];
   }
   ok_flag = true;
+
   warn_once();
 }
 

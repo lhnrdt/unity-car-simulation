@@ -54,6 +54,7 @@ include_directories(
 # Perception core library (shared by multiple nodes)
 add_library(${PROJECT_NAME}_core
   src/SegmentationDetector.cpp
+  src/DepthImageDetector.cpp
   src/TrafficLightImageClassifier.cpp
   src/CameraInfoManager.cpp
   src/CarDetectorCore.cpp
