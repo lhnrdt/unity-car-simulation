@@ -19,13 +19,13 @@ int main(int argc, char** argv) {
 
   // Instantiate the correct detector based on the 'use_semantic' flag
   // if (config.use_semantic) {
-  // Segmentation-based detection: RGB + semantic (+ optional depth)
-  SegmentationDetector detector(config, node_handle);
+    // Segmentation-based detection: RGB + semantic (+ optional depth)
+    // SegmentationDetector detector(config, node_handle);
   // } else {
-  //   // Depth-based detection: synchronized RGB-left, RGB-right, and depth
-  //   CameraInfoManager camera_info_manager;
-  //   camera_info_manager.subscribe(config, node_handle);
-  //   DepthImageDetector detector(config, node_handle, camera_info_manager);
+    // Depth-based detection: synchronized RGB-left, RGB-right, and depth
+    CameraInfoManager camera_info_manager;
+    camera_info_manager.subscribe(config, node_handle);
+    DepthImageDetector detector(config, node_handle, camera_info_manager);
   // }
 
   // Enter the ROS event loop

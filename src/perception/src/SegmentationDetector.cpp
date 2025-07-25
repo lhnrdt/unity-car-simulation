@@ -12,7 +12,7 @@ SegmentationDetector::SegmentationDetector(const Config& cfg, const ros::NodeHan
     : cfg_(cfg), nh_(nh), it_(nh_) {
   // Subscribe to semantic, RGB, and depth streams
   semantic_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::Image>>(nh_, cfg.semantic_topic, 1);
-  rgb_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::Image>>(nh_, cfg.rgb_topic, 1);
+  rgb_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::Image>>(nh_, cfg.rgb_left_topic, 1);
   depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::Image>>(nh_, cfg.depth_topic, 1);
   // Synchronize the image streams
   sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), *semantic_sub_, *rgb_sub_,
@@ -31,8 +31,11 @@ void SegmentationDetector::all_images_received_callback(const sensor_msgs::Image
                                                         const sensor_msgs::ImageConstPtr& depth_msg) {
   // Throttle callback invocation
   ros::Time now = ros::Time::now();
-  if ((now - last_process_time_) < throttle_interval_) return;
+  if ((now - last_process_time_) < throttle_interval_)
+    return;
   last_process_time_ = now;
+
+  ROS_WARN("HELLO!");
 
   // Convert ROS images to OpenCV format
   // semantic camera publishes color-coded segmentation (BGR8)
