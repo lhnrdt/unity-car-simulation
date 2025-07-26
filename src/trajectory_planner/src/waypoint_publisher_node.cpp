@@ -10,8 +10,8 @@
 #include <nav_msgs/OccupancyGrid.h>
 #include <nav_msgs/Path.h>
 #include <ros/ros.h>
-#include <sstream>
 #include <trajectory_planner/waypoint_publisher.h>
+#include <sstream>
 
 static std::string g_frame_id;
 static double g_move_factor;
@@ -221,7 +221,7 @@ void costmapCallback(const nav_msgs::OccupancyGrid::ConstPtr& msg, CostmapBounds
   bounds->max_y = origin_y + height;
   bounds->valid = true;
   ROS_DEBUG_STREAM("Costmap bounds updated: x=[" << bounds->min_x << ", " << bounds->max_x << "] y=[" << bounds->min_y
-                                                << ", " << bounds->max_y << "]");
+                                                 << ", " << bounds->max_y << "]");
   // If we have a projected subgoal and moved_wp enters costmap, switch goal
   if (g_wp_projected_flag && isWaypointInCostmap(g_moved_wp_global, *bounds) && g_move_client) {
     ROS_DEBUG_STREAM("Moved waypoint now in bounds for idx " << g_current_wp_idx << ", switching goal");
@@ -343,7 +343,7 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   if (isWaypointInCostmap(moved_wp, costmap_bounds)) {
     target_wp = moved_wp;
     ROS_DEBUG_STREAM("Using moved waypoint for idx " << waypoint_idx << " at (" << target_wp.pose.position.x << ", "
-                                                    << target_wp.pose.position.y << ")");
+                                                     << target_wp.pose.position.y << ")");
   } else {
     // Use previous waypoint or original for projection
     const auto& prev_wp = (waypoint_idx > 0 ? waypoints[waypoint_idx - 1] : original_wp);
@@ -351,7 +351,7 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
     target_wp = proj_wp;
     was_projected = true;
     ROS_DEBUG_STREAM("Projected waypoint for idx " << waypoint_idx << " to (" << target_wp.pose.position.x << ", "
-                                                  << target_wp.pose.position.y << ")");
+                                                   << target_wp.pose.position.y << ")");
   }
   // Send initial goal
   target_wp.header.frame_id = g_frame_id;
@@ -365,7 +365,7 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   g_moved_wp_global = moved_wp;
   g_wp_projected_flag = was_projected;
   move_base_ac.sendGoal(goal);
-  
+
   // Wait for final result with periodic spin to handle costmapCallback
   ros::Rate wait_rate(10);
   ros::Time start_time = ros::Time::now();
@@ -399,61 +399,61 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
                             const communication::DrivingState* driving_state) {
   ros::Time nav_start_time;
   bool navigation_started = false;
-   if (waypoints.empty()) {
-     ROS_ERROR("No valid waypoints loaded. Exiting.");
-     return;
-   }
-   publishFullPath(path_pub, waypoints);
-   size_t current_waypoint_idx = 0;
-   ros::Rate publish_rate(g_publish_rate);  // Hz
+  if (waypoints.empty()) {
+    ROS_ERROR("No valid waypoints loaded. Exiting.");
+    return;
+  }
+  publishFullPath(path_pub, waypoints);
+  size_t current_waypoint_idx = 0;
+  ros::Rate publish_rate(g_publish_rate);  // Hz
 
-   // Wait for costmap bounds and car pose to be valid and car to be inside costmap
-   while (ros::ok()) {
-     if (!costmap_bounds->valid) {
-       ROS_WARN_THROTTLE(5.0, "Waiting for costmap bounds...");
-     } else if (!car_pose->valid) {
-       ROS_WARN_THROTTLE(5.0, "Waiting for car pose...");
-     } else if (!isWaypointInCostmap(car_pose->pose, *costmap_bounds)) {
-       ROS_WARN_THROTTLE(5.0, "Waiting for car to be within costmap bounds. Car at x=%.2f, y=%.2f",
-                         car_pose->pose.pose.position.x, car_pose->pose.pose.position.y);
-     } else {
-       nav_start_time = ros::Time::now();
-       navigation_started = true;
-       ROS_INFO("Car is within costmap bounds. Starting waypoint publishing.");
-       break;
-     }
-     ros::spinOnce();
-     publish_rate.sleep();
-   }
+  // Wait for costmap bounds and car pose to be valid and car to be inside costmap
+  while (ros::ok()) {
+    if (!costmap_bounds->valid) {
+      ROS_WARN_THROTTLE(5.0, "Waiting for costmap bounds...");
+    } else if (!car_pose->valid) {
+      ROS_WARN_THROTTLE(5.0, "Waiting for car pose...");
+    } else if (!isWaypointInCostmap(car_pose->pose, *costmap_bounds)) {
+      ROS_WARN_THROTTLE(5.0, "Waiting for car to be within costmap bounds. Car at x=%.2f, y=%.2f",
+                        car_pose->pose.pose.position.x, car_pose->pose.pose.position.y);
+    } else {
+      nav_start_time = ros::Time::now();
+      navigation_started = true;
+      ROS_INFO("Car is within costmap bounds. Starting waypoint publishing.");
+      break;
+    }
+    ros::spinOnce();
+    publish_rate.sleep();
+  }
 
-   while (ros::ok()) {
-     if (current_waypoint_idx < waypoints.size()) {
-       if (driving_state->canDrive) {
-         bool was_projected = false;
-         bool success =
-             sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx, was_projected);
+  while (ros::ok()) {
+    if (current_waypoint_idx < waypoints.size()) {
+      if (driving_state->canDrive) {
+        bool was_projected = false;
+        bool success =
+            sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx, was_projected);
         // Only advance if goal reached and it was an original (not projected) waypoint
         if (success && !was_projected) {
           ++current_waypoint_idx;
         }
       }
-     } else {
-       break;
-     }
-     ros::spinOnce();
-     publish_rate.sleep();
-   }
-   // Navigation finished, report total time
-   if (navigation_started) {
-     ros::Time nav_end_time = ros::Time::now();
-     double elapsed = (nav_end_time - nav_start_time).toSec();
-     // Print formatted RESULTS message
-     ROS_INFO("==========================================");
-     ROS_INFO("=                RESULTS                 =");
-     ROS_INFO("= Total navigation time: %.2f seconds =", elapsed);
-     ROS_INFO("==========================================");
-   }
- }
+    } else {
+      break;
+    }
+    ros::spinOnce();
+    publish_rate.sleep();
+  }
+  // Navigation finished, report total time
+  if (navigation_started) {
+    ros::Time nav_end_time = ros::Time::now();
+    double elapsed = (nav_end_time - nav_start_time).toSec();
+    // Print formatted RESULTS message
+    ROS_INFO("==========================================");
+    ROS_INFO("                 RESULTS                  ");
+    ROS_INFO("  Total navigation time: %.2f seconds   ", elapsed);
+    ROS_INFO("==========================================");
+  }
+}
 
 communication::DrivingState driving_state;
 

@@ -4,5 +4,5 @@ GlobalPlanner:
   lethal_cost: 255.0
   neutral_cost: 100.0
   #How to set the orientation of each point (None=0, Forward=1, Interpolate=2, ForwardThenInterpolate=3, Backward=4, Leftward=5, Rightward=6) (dynamic reconfigure)
-  orientation_mode: 1
+  orientation_mode: 2
   # cost_factor: 1.0

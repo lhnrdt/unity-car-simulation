@@ -6,9 +6,9 @@ local_costmap:
   transform_tolerance: 1.0
 
   rolling_window: true
-  width: 35.0
-  height: 35.0
-  resolution: .9
+  width: 30.0
+  height: 30.0
+  resolution: 1.0
 
   footprint_padding: 0.0
   robot_radius: .1
