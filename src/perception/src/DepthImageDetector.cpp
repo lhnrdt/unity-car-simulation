@@ -111,10 +111,10 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
   TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
 
   // Discard low-confidence classifications based on config TODO: reactive
-  // if (current_state.confidence < cfg_.min_confidence) {
-  //   ROS_WARN("Low confidence classification (%f), skipping region.", current_state.confidence);
-  //   return false;  // Skip processing if confidence is below threshold
-  // }
+  if (current_state.confidence < cfg_.min_confidence) {
+    ROS_WARN("Low confidence classification (%f), skipping region.", current_state.confidence);
+    return false;  // Skip processing if confidence is below threshold
+  }
 
   // calculate distance
   current_state.distance = ImageClassifier::compute_distance(region, depth_img, cfg_);
