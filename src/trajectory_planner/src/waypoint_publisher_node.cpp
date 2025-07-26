@@ -10,6 +10,7 @@
 #include <nav_msgs/OccupancyGrid.h>
 #include <nav_msgs/Path.h>
 #include <ros/ros.h>
+#include <sstream>
 #include <trajectory_planner/waypoint_publisher.h>
 
 static std::string g_frame_id;
@@ -396,51 +397,64 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
                             const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
                             CostmapBounds* costmap_bounds, CarPose* car_pose,
                             const communication::DrivingState* driving_state) {
-  if (waypoints.empty()) {
-    ROS_ERROR("No valid waypoints loaded. Exiting.");
-    return;
-  }
-  publishFullPath(path_pub, waypoints);
-  size_t current_waypoint_idx = 0;
-  ros::Rate publish_rate(g_publish_rate);  // Hz
+  ros::Time nav_start_time;
+  bool navigation_started = false;
+   if (waypoints.empty()) {
+     ROS_ERROR("No valid waypoints loaded. Exiting.");
+     return;
+   }
+   publishFullPath(path_pub, waypoints);
+   size_t current_waypoint_idx = 0;
+   ros::Rate publish_rate(g_publish_rate);  // Hz
 
-  // Wait for costmap bounds and car pose to be valid and car to be inside costmap
-  while (ros::ok()) {
-    if (!costmap_bounds->valid) {
-      ROS_WARN_THROTTLE(5.0, "Waiting for costmap bounds...");
-    } else if (!car_pose->valid) {
-      ROS_WARN_THROTTLE(5.0, "Waiting for car pose...");
-    } else if (!isWaypointInCostmap(car_pose->pose, *costmap_bounds)) {
-      ROS_WARN_THROTTLE(5.0, "Waiting for car to be within costmap bounds. Car at x=%.2f, y=%.2f",
-                        car_pose->pose.pose.position.x, car_pose->pose.pose.position.y);
-    } else {
-      ROS_INFO("Car is within costmap bounds. Starting waypoint publishing.");
-      break;
-    }
-    ros::spinOnce();
-    publish_rate.sleep();
-  }
+   // Wait for costmap bounds and car pose to be valid and car to be inside costmap
+   while (ros::ok()) {
+     if (!costmap_bounds->valid) {
+       ROS_WARN_THROTTLE(5.0, "Waiting for costmap bounds...");
+     } else if (!car_pose->valid) {
+       ROS_WARN_THROTTLE(5.0, "Waiting for car pose...");
+     } else if (!isWaypointInCostmap(car_pose->pose, *costmap_bounds)) {
+       ROS_WARN_THROTTLE(5.0, "Waiting for car to be within costmap bounds. Car at x=%.2f, y=%.2f",
+                         car_pose->pose.pose.position.x, car_pose->pose.pose.position.y);
+     } else {
+       nav_start_time = ros::Time::now();
+       navigation_started = true;
+       ROS_INFO("Car is within costmap bounds. Starting waypoint publishing.");
+       break;
+     }
+     ros::spinOnce();
+     publish_rate.sleep();
+   }
 
-  while (ros::ok()) {
-    if (current_waypoint_idx < waypoints.size()) {
-      if (driving_state->canDrive) {
-        bool was_projected = false;
-        bool success =
-            sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx, was_projected);
+   while (ros::ok()) {
+     if (current_waypoint_idx < waypoints.size()) {
+       if (driving_state->canDrive) {
+         bool was_projected = false;
+         bool success =
+             sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx, was_projected);
         // Only advance if goal reached and it was an original (not projected) waypoint
         if (success && !was_projected) {
           ++current_waypoint_idx;
         }
       }
-    } else {
-      break;
-    }
-    ros::spinOnce();
-    publish_rate.sleep();
-  }
-}
+     } else {
+       break;
+     }
+     ros::spinOnce();
+     publish_rate.sleep();
+   }
+   // Navigation finished, report total time
+   if (navigation_started) {
+     ros::Time nav_end_time = ros::Time::now();
+     double elapsed = (nav_end_time - nav_start_time).toSec();
+     // Print formatted RESULTS message
+     ROS_INFO("==========================================");
+     ROS_INFO("=                RESULTS                 =");
+     ROS_INFO("= Total navigation time: %.2f seconds =", elapsed);
+     ROS_INFO("==========================================");
+   }
+ }
 
-// Add member variable
 communication::DrivingState driving_state;
 
 // Add callback
