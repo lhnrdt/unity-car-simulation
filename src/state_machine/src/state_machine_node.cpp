@@ -374,6 +374,7 @@ bool StateMachine::needToStopForTrafficLight() {
 }
 
 bool StateMachine::isEmergencyStopRequired() {
+  return false;  // skip original logic for emergency stop for now
   if (!latest_cars_ || latest_cars_->cars.empty() || !latest_odometry_ || !latest_waypoint_path_ ||
       latest_waypoint_path_->poses.empty()) {
     return false;

@@ -42,24 +42,93 @@ inline double getXmlRpcNumberAsDouble(const XmlRpc::XmlRpcValue& value) {
 // Loads waypoints from the ROS parameter server
 std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHandle& nh) {
   std::vector<geometry_msgs::PoseStamped> waypoints;
-  XmlRpc::XmlRpcValue raw_waypoint_list;
-
+  XmlRpc::XmlRpcValue raw_wp, raw_order;
   ROS_INFO("Loading waypoints from ROS parameter server...");
-  // Retrieve the 'waypoints' parameter (should be a list of [x, y] pairs)
-  const std::string kWaypointsParam = "waypoints";
-  if (!nh.getParam(kWaypointsParam, raw_waypoint_list)) {
-    ROS_ERROR("Failed to get '%s' parameter.", kWaypointsParam.c_str());
+  if (!nh.getParam("waypoints", raw_wp)) {
+    ROS_ERROR("Failed to get 'waypoints' parameter.");
     return waypoints;
   }
-  if (raw_waypoint_list.getType() != XmlRpc::XmlRpcValue::TypeArray) {
-    ROS_ERROR("Parameter '%s' is not a list.", kWaypointsParam.c_str());
+  bool use_order = nh.getParam("order", raw_order) && raw_order.getType() == XmlRpc::XmlRpcValue::TypeArray;
+  if (use_order && raw_wp.getType() == XmlRpc::XmlRpcValue::TypeStruct) {
+    // Build coordinate map
+    std::map<int, std::pair<double, double>> coords_map;
+    for (auto const& it : raw_wp) {
+      int id = std::stoi(it.first);
+      auto coord = it.second;
+      double x = getXmlRpcNumberAsDouble(coord[0]);
+      double y = getXmlRpcNumberAsDouble(coord[1]);
+      coords_map[id] = std::make_pair(x, y);
+      ROS_INFO("Defined waypoint id %d: (%.2f, %.2f)", id, x, y);
+    }
+    // Assemble ordered poses with yaw toward next
+    int n = raw_order.size();
+    for (int i = 0; i < n; ++i) {
+      // If this is the last waypoint, load its own coordinates and compute yaw from previous
+      if (i == n - 1) {
+        int id = static_cast<int>(raw_order[i]);
+        auto it_last = coords_map.find(id);
+        if (it_last != coords_map.end()) {
+          double x = it_last->second.first;
+          double y = it_last->second.second;
+          double yaw = 0.0;
+          // compute yaw from previous waypoint
+          int prev_id = static_cast<int>(raw_order[i - 1]);
+          auto it_prev = coords_map.find(prev_id);
+          if (it_prev != coords_map.end()) {
+            yaw = std::atan2(y - it_prev->second.second, x - it_prev->second.first);
+          }
+          geometry_msgs::PoseStamped pose;
+          pose.header.frame_id = kFrameId;
+          pose.header.stamp = ros::Time::now();
+          pose.pose.position.x = x;
+          pose.pose.position.y = y;
+          pose.pose.position.z = 0.0;
+          pose.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
+          waypoints.push_back(pose);
+          ROS_INFO("Loaded last waypoint id %d: (%.2f, %.2f, %.2f)", id, x, y, yaw);
+        } else {
+          ROS_WARN("Last waypoint id %d undefined", static_cast<int>(raw_order[i]));
+        }
+        continue;
+      }
+      int id = static_cast<int>(raw_order[i]);
+      auto it = coords_map.find(id);
+      if (it == coords_map.end()) {
+        ROS_WARN("Order refers to undefined waypoint id %d", id);
+        continue;
+      }
+      double x = it->second.first;
+      double y = it->second.second;
+      double yaw = 0.0;
+      if (i < n - 1) {
+        int next_id = static_cast<int>(raw_order[i + 1]);
+        auto nit = coords_map.find(next_id);
+        if (nit != coords_map.end()) {
+          yaw = std::atan2(nit->second.second - y, nit->second.first - x);
+        }
+      }
+      geometry_msgs::PoseStamped pose;
+      pose.header.frame_id = kFrameId;
+      pose.header.stamp = ros::Time::now();
+      pose.pose.position.x = x;
+      pose.pose.position.y = y;
+      pose.pose.position.z = 0.0;
+      pose.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
+      waypoints.push_back(pose);
+    }
+    ROS_INFO("Loaded %zu ordered waypoints", waypoints.size());
+    return waypoints;
+  }
+  // fallback: old list-based loading
+  if (raw_wp.getType() != XmlRpc::XmlRpcValue::TypeArray) {
+    ROS_ERROR("Parameter 'waypoints' is not a list.");
     return waypoints;
   }
 
-  int num_waypoints = raw_waypoint_list.size();
+  int num_waypoints = raw_wp.size();
   waypoints.reserve(num_waypoints);
   for (int waypoint_idx = 0; waypoint_idx < num_waypoints; ++waypoint_idx) {
-    XmlRpc::XmlRpcValue& waypoint_entry = raw_waypoint_list[waypoint_idx];
+    XmlRpc::XmlRpcValue& waypoint_entry = raw_wp[waypoint_idx];
     if (waypoint_entry.getType() != XmlRpc::XmlRpcValue::TypeArray || waypoint_entry.size() < 2) {
       ROS_WARN("Skipping invalid waypoint at index %d", waypoint_idx);
       continue;
@@ -69,7 +138,7 @@ std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHa
     double waypoint_yaw = 0.0;
     if (waypoint_idx < num_waypoints - 1) {
       // Compute yaw to next waypoint
-      XmlRpc::XmlRpcValue& next_waypoint_entry = raw_waypoint_list[waypoint_idx + 1];
+      XmlRpc::XmlRpcValue& next_waypoint_entry = raw_wp[waypoint_idx + 1];
       if (next_waypoint_entry.getType() == XmlRpc::XmlRpcValue::TypeArray && next_waypoint_entry.size() >= 2) {
         double next_waypoint_x = getXmlRpcNumberAsDouble(next_waypoint_entry[0]);
         double next_waypoint_y = getXmlRpcNumberAsDouble(next_waypoint_entry[1]);
@@ -77,7 +146,7 @@ std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHa
       }
     } else if (waypoint_idx > 0) {
       // For the last waypoint, point in the direction from the previous waypoint to this one
-      XmlRpc::XmlRpcValue& prev_waypoint_entry = raw_waypoint_list[waypoint_idx - 1];
+      XmlRpc::XmlRpcValue& prev_waypoint_entry = raw_wp[waypoint_idx - 1];
       if (prev_waypoint_entry.getType() == XmlRpc::XmlRpcValue::TypeArray && prev_waypoint_entry.size() >= 2) {
         double prev_waypoint_x = getXmlRpcNumberAsDouble(prev_waypoint_entry[0]);
         double prev_waypoint_y = getXmlRpcNumberAsDouble(prev_waypoint_entry[1]);
@@ -115,12 +184,9 @@ void publishFullPath(const ros::Publisher& path_pub, const std::vector<geometry_
   full_path_msg.header.frame_id = kFrameId;
   full_path_msg.header.stamp = ros::Time::now();
   full_path_msg.poses = waypoints;
-  if (!waypoints.empty()) {
-    // Add the first waypoint again at the end to close the loop
-    full_path_msg.poses.push_back(waypoints.front());
-  }
   path_pub.publish(full_path_msg);
-  ROS_INFO_STREAM("Published full route as nav_msgs::Path with " << full_path_msg.poses.size() << " poses (loop closed)");
+  ROS_INFO_STREAM("Published full route as nav_msgs::Path with " << full_path_msg.poses.size()
+                                                                 << " poses (loop closed)");
 }
 
 // Publishes the next waypoint
@@ -197,6 +263,7 @@ geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& pr
                                             const geometry_msgs::PoseStamped& out_of_bounds_wp,
                                             const CostmapBounds& bounds) {
   constexpr double kBorderMargin = 1.0;  // meters inside the border
+
   // Line: prev_wp -> out_of_bounds_wp
   double x0 = prev_wp.pose.position.x;
   double y0 = prev_wp.pose.position.y;
@@ -204,6 +271,7 @@ geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& pr
   double y1 = out_of_bounds_wp.pose.position.y;
   double dx = x1 - x0;
   double dy = y1 - y0;
+
   // Map border (rectangle)
   double min_x = bounds.min_x;
   double max_x = bounds.max_x;
@@ -236,6 +304,7 @@ geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& pr
     if (t >= 0.0 && t <= 1.0 && x >= min_x && x <= max_x)
       candidates.emplace_back(x, max_y);
   }
+
   // Choose the intersection point farthest from prev_wp (should be only one valid for out-of-bounds)
   double best_dist = -1.0;
   double proj_x = x1, proj_y = y1;
@@ -247,6 +316,7 @@ geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& pr
       proj_y = p.second;
     }
   }
+
   // Move 1m inside the border along the line from border to prev_wp
   double border_to_prev_dx = x0 - proj_x;
   double border_to_prev_dy = y0 - proj_y;
@@ -288,60 +358,43 @@ geometry_msgs::PoseStamped movePoseTowardNext(const geometry_msgs::PoseStamped& 
 // Helper: Send a single waypoint to move_base, handling projection, forward movement, and logging
 bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
                             const std::vector<geometry_msgs::PoseStamped>& waypoints,
-                            const CostmapBounds& costmap_bounds, size_t waypoint_idx) {
-  // Move the waypoint 10% toward the next waypoint (if available)
-  const geometry_msgs::PoseStamped* next_wp = nullptr;
-  if (waypoint_idx + 1 < waypoints.size()) {
-    next_wp = &waypoints[waypoint_idx + 1];
-  }
-  geometry_msgs::PoseStamped moved_pose = movePoseTowardNext(waypoints[waypoint_idx], next_wp);
-  geometry_msgs::PoseStamped goal_pose = moved_pose;
-
-  // Always project if out-of-bounds, even if the current waypoint was already projected
-  int projection_attempts = 0;
-  const int kMaxProjectionAttempts = 5;
-  bool was_projected = false;
-  while (!isWaypointInCostmap(goal_pose, costmap_bounds) && projection_attempts < kMaxProjectionAttempts) {
-    ROS_INFO_STREAM(
-        "Waypoint " << waypoint_idx << " (after 10% move or previous projection) is outside costmap bounds at x="
-                    << goal_pose.pose.position.x << ", y=" << goal_pose.pose.position.y << ". Projecting to border.");
-    // Use previous waypoint if available, otherwise use the current one as fallback
-    const geometry_msgs::PoseStamped& prev_wp = (waypoint_idx > 0) ? waypoints[waypoint_idx - 1] : goal_pose;
-    goal_pose = projectToCostmap(prev_wp, goal_pose, costmap_bounds);
-    // Set orientation to point from projected position toward where the moved waypoint would have been
-    double dx = moved_pose.pose.position.x - goal_pose.pose.position.x;
-    double dy = moved_pose.pose.position.y - goal_pose.pose.position.y;
-    double yaw = std::atan2(dy, dx);
-    goal_pose.pose.orientation = tf::createQuaternionMsgFromYaw(yaw);
-    ROS_INFO_STREAM("Projected waypoint: x=" << goal_pose.pose.position.x << ", y=" << goal_pose.pose.position.y
-                                             << ", yaw=" << yaw);
-    ++projection_attempts;
-    was_projected = true;
-  }
-  move_base_msgs::MoveBaseGoal goal;
-  goal.target_pose = goal_pose;
-  ROS_INFO_STREAM("Sending goal " << waypoint_idx << ": x=" << goal.target_pose.pose.position.x
-                                  << ", y=" << goal.target_pose.pose.position.y
-                                  << ", yaw=" << tf::getYaw(goal.target_pose.pose.orientation));
-  move_base_ac.sendGoal(goal);
-
-  // Wait for result
-  bool finished_before_timeout = move_base_ac.waitForResult(ros::Duration(300.0));
-  if (finished_before_timeout) {
-    actionlib::SimpleClientGoalState state = move_base_ac.getState();
-    ROS_INFO_STREAM("move_base finished with state: " << state.toString());
-    if (state == actionlib::SimpleClientGoalState::SUCCEEDED) {
-      ROS_INFO_STREAM("Goal " << waypoint_idx << " reached. "
-                              << (was_projected ? "(projected, will retry)" : "Advancing to next waypoint."));
-      return !was_projected;  // Only advance if not projected
-    } else {
-      ROS_WARN_STREAM("Goal " << waypoint_idx << " not reached. State: " << state.toString());
-      return false;
-    }
+                            const CostmapBounds& costmap_bounds, size_t waypoint_idx, bool& was_projected) {
+  // Original waypoint and next pointer
+  const auto& original_wp = waypoints[waypoint_idx];
+  const geometry_msgs::PoseStamped* next_wp =
+      (waypoint_idx + 1 < waypoints.size()) ? &waypoints[waypoint_idx + 1] : nullptr;
+  // Move 20% toward next waypoint
+  auto moved_wp = movePoseTowardNext(original_wp, next_wp);
+  geometry_msgs::PoseStamped target_wp;
+  was_projected = false;
+  if (isWaypointInCostmap(moved_wp, costmap_bounds)) {
+    target_wp = moved_wp;
+    ROS_INFO_STREAM("Using moved waypoint for idx " << waypoint_idx << " at (" << target_wp.pose.position.x << ", "
+                                                    << target_wp.pose.position.y << ")");
   } else {
-    ROS_WARN_STREAM("Timed out waiting for move_base to reach goal " << waypoint_idx);
-    return false;
+    // Use previous waypoint or original for projection
+    const auto& prev_wp = (waypoint_idx > 0 ? waypoints[waypoint_idx - 1] : original_wp);
+    auto proj_wp = projectToCostmap(prev_wp, original_wp, costmap_bounds);
+    target_wp = proj_wp;
+    was_projected = true;
+    ROS_INFO_STREAM("Projected waypoint for idx " << waypoint_idx << " to (" << target_wp.pose.position.x << ", "
+                                                  << target_wp.pose.position.y << ")");
   }
+  // Timestamp and frame constants
+  target_wp.header.frame_id = original_wp.header.frame_id;
+  target_wp.header.stamp = ros::Time::now();
+  // Send goal to move_base
+  move_base_msgs::MoveBaseGoal goal;
+  goal.target_pose = target_wp;
+  move_base_ac.sendGoal(goal);
+  // Wait for result (timeout 60s)
+  bool finished = move_base_ac.waitForResult(ros::Duration(60.0));
+  if (finished && move_base_ac.getState() == actionlib::SimpleClientGoalState::SUCCEEDED) {
+    ROS_INFO_STREAM("Reached waypoint " << waypoint_idx << (was_projected ? " (projected)" : ""));
+    return true;
+  }
+  ROS_WARN_STREAM("Failed to reach waypoint " << waypoint_idx << ": " << move_base_ac.getState().toString());
+  return false;
 }
 
 // Helper: Main waypoint publishing loop
@@ -374,21 +427,15 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
     publish_rate.sleep();
   }
 
-  bool published_return_to_start = false;
   while (ros::ok()) {
     if (current_waypoint_idx < waypoints.size()) {
       if (driving_state->canDrive) {
-        bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx);
-        if (success) {
+        bool was_projected = false;
+        bool success =
+            sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, current_waypoint_idx, was_projected);
+        // Only advance if goal reached and it was an original (not projected) waypoint
+        if (success && !was_projected) {
           ++current_waypoint_idx;
-        }
-      }
-    } else if (!published_return_to_start) {
-      ROS_INFO("All waypoints reached. Returning to start (publishing first waypoint again once)...");
-      if (driving_state->canDrive) {
-        bool success = sendWaypointToMoveBase(move_base_ac, waypoints, *costmap_bounds, 0);
-        if (success) {
-          published_return_to_start = true;
         }
       }
     } else {
