@@ -35,20 +35,18 @@ TebLocalPlannerROS:
   free_goal_vel: true
 
   # Obstacles
-  min_obstacle_dist: 0.3
+  min_obstacle_dist: 1.5
   footprint_model:
-    type: "two_circles"
-    front_offset: 1.2
-    front_radius: 1.5
-    rear_offset: 1.2
-    rear_radius: 1.5
+    type: "line"
+    line_start: [-1.2, 0.0]
+    line_end: [1.2, 0.0]
   inflation_dist: 0.3
   dynamic_obstacle_inflation_dist: 0.3
   include_costmap_obstacles: true
   include_dynamic_obstacles: true
   costmap_obstacles_behind_robot_dist: 1.0
   obstacle_association_force_inclusion_factor: 10.0
-  obstacle_association_cutoff_factor: 30  
+  obstacle_association_cutoff_factor: 30
   obstacle_poses_affected: 15
 
   # Optimization

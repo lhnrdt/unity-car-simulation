@@ -1,11 +1,11 @@
 global_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: 5.0 # Hz, faster map integration
-  publish_frequency: 10.0 # Hz, faster costmap output
+  update_frequency: 5.0 
+  publish_frequency: 5.0
 
   footprint_padding: 0.0
-  robot_radius: 1.0
+  robot_radius: .1
 
   plugins:
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
