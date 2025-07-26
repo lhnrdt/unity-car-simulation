@@ -108,7 +108,7 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
   // Classify the traffic light state using the image classifier
   TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
 
-  // Discard low-confidence classifications based on config
+  // Discard low-confidence classifications based on config TODO: reactive
   // if (current_state.confidence < cfg_.min_confidence) {
   //   ROS_WARN("Low confidence classification (%f), skipping region.", current_state.confidence);
   //   return false;  // Skip processing if confidence is below threshold
@@ -250,7 +250,8 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
     if (cfg_.min_traffic_light_height <= height_meters && height_meters <= cfg_.max_traffic_light_height &&
         cfg_.min_traffic_light_width <= width_meters && width_meters <= cfg_.max_traffic_light_width) {
       std::map<std::string, cv::Point> cand;
-      int left_percent = int(depth_normalized.cols * cfg_.depth_crop_side_ratio);
+      int left_percent =
+          int(depth_normalized.cols * cfg_.depth_crop_side_ratio);  // TODO: depth_normalized is already cropped (wrong)
       cand["min"] = cv::Point(left_percent + min_x, min_y);
       cand["max"] = cv::Point(left_percent + max_x, max_y);
       cand["center"] = cv::Point(left_percent + center_x, center_y);
@@ -343,11 +344,13 @@ std::vector<std::vector<cv::Point>> DepthImageDetector::group_corners_into_candi
   for (const auto& pt : corners)
     if (std::find(points2delete.begin(), points2delete.end(), pt) == points2delete.end())
       corners_filtered.push_back(pt);
+
   // Parameters
   int min_height_pix = 10, max_height_pix = 50;
   int min_width_pix = 4, max_width_pix = 20;
   float min_aspect_ratio = 2.8, max_aspect_ratio = 4.5;
   int tol = 4;
+
   std::vector<std::vector<cv::Point>> traffic_light_candidates;
   for (size_t i = 0; i < corners_filtered.size(); ++i) {
     int y1 = corners_filtered[i].y, x1 = corners_filtered[i].x;

@@ -19,6 +19,8 @@ int main(int argc, char** argv) {
   // Load parameters
   Config config = Config::fromRos(private_nh);
 
+  // TODO: make this selction work
+
   // Instantiate the correct detector based on the 'use_semantic' flag
   // if (config.use_semantic) {
   // Segmentation-based detection: RGB + semantic (+ optional depth)
