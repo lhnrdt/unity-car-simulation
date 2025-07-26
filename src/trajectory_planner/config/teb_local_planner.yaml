@@ -52,7 +52,7 @@ TebLocalPlannerROS:
   # Optimization
   weight_max_vel_x: 100.0
   weight_max_vel_theta: 100.0
-  weight_acc_lim_x: 0.12
+  weight_acc_lim_x: 0.8
   weight_acc_lim_theta: 1.0
   weight_kinematics_nh: 1000.0
   weight_kinematics_forward_drive: 240.0

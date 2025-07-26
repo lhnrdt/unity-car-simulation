@@ -5,6 +5,6 @@ base_local_planner: teb_local_planner/TebLocalPlannerROS
 # Controller
 controller_frequency: 6 # Hz, set to your desired frequency
 
-planner_frequency: 1
+# planner_frequency: 0.5 # Hz, set to your desired frequency
 
 recovery_behavior_enabled: false

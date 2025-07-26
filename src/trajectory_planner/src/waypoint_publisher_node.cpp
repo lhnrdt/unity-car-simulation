@@ -357,17 +357,25 @@ bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   target_wp.header.stamp = ros::Time::now();
   move_base_msgs::MoveBaseGoal goal;
   goal.target_pose = target_wp;
+
   // Register for costmap-based switching
   g_current_wp_idx = waypoint_idx;
   g_move_client = &move_base_ac;
   g_moved_wp_global = moved_wp;
   g_wp_projected_flag = was_projected;
   move_base_ac.sendGoal(goal);
+  
   // Wait for final result with periodic spin to handle costmapCallback
   ros::Rate wait_rate(10);
   ros::Time start_time = ros::Time::now();
   while (ros::ok() && (ros::Time::now() - start_time).toSec() < g_goal_timeout) {
     ros::spinOnce();
+    // If we projected and have now switched to moved waypoint, finish early
+    if (was_projected && !g_wp_projected_flag) {
+      ROS_INFO_STREAM("Switched to moved waypoint for idx " << waypoint_idx << ", continuing");
+      was_projected = false;
+      return true;
+    }
     if (move_base_ac.getState() == actionlib::SimpleClientGoalState::SUCCEEDED) {
       ROS_INFO_STREAM("Reached waypoint " << waypoint_idx);
       return true;

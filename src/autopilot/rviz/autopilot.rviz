@@ -294,12 +294,12 @@ Visualization Manager:
       Class: rviz/Map
       Color Scheme: map
       Draw Behind: false
-      Enabled: true
+      Enabled: false
       Name: Global Planner Potiential
       Topic: /move_base/GlobalPlanner/potential
       Unreliable: false
       Use Timestamp: false
-      Value: true
+      Value: false
     - Alpha: 0.699999988079071
       Class: rviz/Map
       Color Scheme: costmap
@@ -459,7 +459,12 @@ Visualization Manager:
       Marker Topic: /move_base/TebLocalPlannerROS/teb_markers
       Name: Local Obstacles
       Namespaces:
-        {}
+        InfeasibleRobotPoses: true
+        LineObstacles: true
+        PointObstacles: true
+        PolyObstacles: true
+        RobotFootprintModel: true
+        TebContainer: true
       Queue Size: 100
       Value: true
     - Alpha: 1
@@ -623,7 +628,7 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.485398530960083
+      Pitch: 0.4903985261917114
       Target Frame: OurCar/Center
       Yaw: 3.1353983879089355
     Saved:

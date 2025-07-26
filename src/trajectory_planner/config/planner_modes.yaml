@@ -9,5 +9,5 @@ LOOSE:
   move_base/TebLocalPlannerROS:
     free_goal_vel: true
     xy_goal_tolerance: 5.0
-    yaw_goal_tolerance: 0.5
-    weight_acc_lim_x: 0.12
+    yaw_goal_tolerance: 1.2
+    weight_acc_lim_x: 0.06
