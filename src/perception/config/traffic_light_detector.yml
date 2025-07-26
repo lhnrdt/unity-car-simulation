@@ -1,4 +1,30 @@
 # Parameters for traffic_light_detector
-use_semantic_camera: true
-pixel_threshold: 10
-area_change_threshold: 0.5
+throttle_rate: 10.0 # processing throttle rate (Hz)
+use_semantic: true # whether to use semantic segmentation camera
+pixel_threshold: 10 # min semantic pixels before region finding
+min_confidence: 0.35 # min probability for semantic segmentation
+area_change_threshold: 0.5 # % area change to trigger detection
+min_distance: 1.5 # min valid detection distance (m)
+max_distance: 150.0 # max valid detection distance (m)
+roi_width_expand: 0.5 # fraction to expand ROI width
+roi_height_expand: 0.1 # fraction to expand ROI height
+detection_confidence: 0.35 # min classifier confidence to accept
+depth_crop_top_ratio: 0.45 # fraction of depth image height to keep (top)
+depth_crop_side_ratio: 0.3 # fraction of depth image width to crop from each side
+stereo_baseline: 400.0 # baseline for stereo remapping (mm)
+
+# Traffic light size thresholds (meters)
+min_traffic_light_height: 1.5 # minimum traffic light height
+max_traffic_light_height: 2.0 # maximum traffic light height
+min_traffic_light_width: 0.35 # minimum traffic light width
+max_traffic_light_width: 0.65 # maximum traffic light width
+
+# Topic names (optional overrides)
+semantic_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/SemanticCamera/image_raw"
+depth_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"
+rgb_left_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraLeft/image_raw"
+rgb_right_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraRight/image_raw"
+camera_info_depth_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info"
+camera_info_left_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraLeft/camera_info"
+camera_info_right_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraRight/camera_info"
+traffic_lights_topic: "/perception/traffic_lights"
