@@ -30,6 +30,11 @@
         <rosparam command="load" file="$(find perception)/config/pointcloud_processing.yml" />
     </node>
 
+    <!-- Throttle pointcloud for octomap updates (CLI throttle messages) -->
+    <node pkg="topic_tools" type="throttle" name="throttle_pcl" output="screen" args="messages /perception/pcl/points_preprocessed 5 /perception/pcl/points_throttled">
+        <param name="wall_clock" value="true"/>
+        <param name="lazy" value="true"/>
+    </node>
 
 
     <!-- Perception -->
@@ -43,7 +48,7 @@
     <!-- Mapping -->
     <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
         <rosparam command="load" file="$(find perception)/config/octomap_server.yml" />
-        <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
+        <remap from="cloud_in" to="/perception/pcl/points_throttled" />
     </node>
 
     <!-- Planning -->
