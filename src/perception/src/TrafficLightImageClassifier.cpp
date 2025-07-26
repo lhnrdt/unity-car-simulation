@@ -8,6 +8,22 @@ namespace perception {
 namespace traffic_light {
 
 TrafficLightState ImageClassifier::classify_image(const cv::Mat& image, const Config& cfg) {
+  int height = image.rows, width = image.cols;
+  int radius = std::min(width/3, 1);
+
+  // Assume vertical light: red at top, yellow middle, green bottom
+  cv::Point center_red(width/2, height/6);
+  cv::Point center_yellow(width/2, height/2);
+  cv::Point center_green(width/2, 5*height/6);
+
+  // --- Create circular masks for each color ---
+  cv::Mat mask_circle_red = cv::Mat::zeros(height, width, CV_8U);
+  cv::Mat mask_circle_yellow = cv::Mat::zeros(height, width, CV_8U);
+  cv::Mat mask_circle_green = cv::Mat::zeros(height, width, CV_8U);
+  cv::circle(mask_circle_red, center_red, radius, 255, -1);
+  cv::circle(mask_circle_yellow, center_yellow, radius, 255, -1);
+  cv::circle(mask_circle_green, center_green, radius, 255, -1);
+
   TrafficLightState state;
   state.state = communication::TrafficLight::UNKNOWN;
   state.confidence = 0.0;
@@ -24,9 +40,16 @@ TrafficLightState ImageClassifier::classify_image(const cv::Mat& image, const Co
   int total = image.rows * image.cols;
   if (total <= 0)
     return state;
-  double r = (double)cv::countNonZero(mask_red) / total;
-  double y = (double)cv::countNonZero(mask_yellow) / total;
-  double g = (double)cv::countNonZero(mask_green) / total;
+
+  // --- Only count pixels inside the respective circles ---
+  int red_area = cv::countNonZero(mask_circle_red);
+  int yellow_area = cv::countNonZero(mask_circle_yellow);
+  int green_area = cv::countNonZero(mask_circle_green);
+
+  double r = red_area > 0 ? (double)cv::countNonZero(mask_red & mask_circle_red) / red_area : 0.0;
+  double y = yellow_area > 0 ? (double)cv::countNonZero(mask_yellow & mask_circle_yellow) / yellow_area : 0.0;
+  double g = green_area > 0 ? (double)cv::countNonZero(mask_green & mask_circle_green) / green_area : 0.0;
+
   double min_thr = 0.005;
   if (r > min_thr && r > y && r > g) {
     state.state = communication::TrafficLight::RED;
