@@ -443,7 +443,7 @@ std::string StateMachine::stateToString(DrivingState state) {
 bool StateMachine::needToStopForTrafficLight() {
   // If within ignore duration after green transition, do not stop for red
   if (ros::Time::now() < ignore_red_until_) {
-    ROS_DEBUG_THROTTLE(1.0, "Ignoring red lights, within grace period");
+    ROS_INFO_THROTTLE(.5, "Ignoring red lights, within grace period");
     return false;
   }
 

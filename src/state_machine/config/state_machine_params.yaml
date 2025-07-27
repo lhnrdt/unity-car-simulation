@@ -2,9 +2,10 @@
 # Distances and timeouts
 obstacle_detection_threshold: 5.0 # meters
 traffic_light_consideration_distance: 30.0 # how many meters before a traffic light is considered for stopping
-traffic_light_stop_distance: 4.0 # how many meters before traffic light to stop
+traffic_light_stop_distance: 12.0 # how many meters before traffic light to stop
 emergency_stop_distance: 10.0 # meters
 state_update_rate: 10.0 # Hz
 no_traffic_light_seen_timeout: 30.0 # seconds before resetting stale data
 car_on_path_dist: 2.0 # meters for detecting car on path
 car_in_front_angle: 0.7853981633974483 # radians (approx 45 degrees)
+ignore_red_duration: 12.0

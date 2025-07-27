@@ -49,9 +49,9 @@ int ImageClassifier::classify_state(const cv::Mat& image, const Config& cfg, flo
   // decide state exactly as original logic: yellow only if red==green, confidence = red*factor
   bool eq = std::fabs(p_red - p_green) < cfg.epsilon;
   if (eq && p_yellow > 0) {
-    return communication::TrafficLight::YELLOW;
-  }
-  if (p_red >= p_green) {
+    confidence = 0.0f;  // no clear state
+    return communication::TrafficLight::UNKNOWN;
+  } else if (p_red >= p_green) {
     return communication::TrafficLight::RED;
   } else {
     return communication::TrafficLight::GREEN;
@@ -114,12 +114,12 @@ TrafficLightState ImageClassifier::classify_image(const cv::Rect& roiRect, const
   // classify color state
   float state_confidence = 0.0f;
   int st = classify_state(image, cfg, state_confidence);
-  float facing_conf = compute_facing_confidence(roiRect, depth_img, cfg);
+  // float facing_conf = compute_facing_confidence(roiRect, depth_img, cfg);
   float distance = compute_distance(roiRect, depth_img, cfg);
 
   TrafficLightState state;
   state.state = st;
-  state.confidence = 0.5 * state_confidence + 0.5 * facing_conf;  // combine state and facing confidence
+  state.confidence = state_confidence;  // combine state and facing confidence
   state.position = geometry_msgs::Point();
   state.distance = distance;
   // original compute_distance is unchanged

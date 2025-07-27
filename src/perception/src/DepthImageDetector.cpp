@@ -106,6 +106,11 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
   // Classify the traffic light state using the image classifier
   TrafficLightState current_state = ImageClassifier::classify_image(region, depth_img, roi, cfg_);
 
+  // Discard
+  if (current_state.confidence < cfg_.min_confidence) {
+    return false;  // Skip processing if confidence is below threshold
+  }
+
   // Draw the rectangle on the annotated image
   draw_region(region, annotated_img, current_state);
 

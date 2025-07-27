@@ -2,7 +2,7 @@
 throttle_rate: 15.0 # processing throttle rate (Hz)
 use_semantic: true # whether to use semantic segmentation camera
 pixel_threshold: 10 # min semantic pixels before region finding
-min_confidence: 0.20 # min probability for semantic segmentation
+min_confidence: 0.40 # min probability for semantic segmentation
 area_change_threshold: 0.5 # % area change to trigger detection
 min_distance: 1.5 # min valid detection distance (m)
 max_distance: 150.0 # max valid detection distance (m)
@@ -14,7 +14,7 @@ depth_crop_side_ratio: 0.3 # fraction of depth image width to crop from each sid
 stereo_baseline: 400.0 # baseline for stereo remapping (mm)
 top_percent: 0.45 # relative height of window where traffic lights are searched
 side_percent: 0.3 # relative width that is discarded for traffic light search (left & right)
-min_corner_quality: 0.00001 # sensitivity of the Harrison corner detection
+min_corner_quality: 0.0000001 # sensitivity of the Harrison corner detection
 max_depth_deviation: 0.35 # max allowed depth deviation of each traffic light pixel wrt to the center (m)
 depth_deviation_tol: 0.1 # Fraction of pixels allowed to exceed the max depth deviation threshold
 
