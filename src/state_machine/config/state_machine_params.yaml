@@ -1,0 +1,10 @@
+# State Machine parameters
+# Distances and timeouts
+obstacle_detection_threshold: 5.0 # meters
+traffic_light_stop_distance: 50.0 # meters
+emergency_stop_distance: 10.0 # meters
+state_update_rate: 10.0 # Hz
+no_traffic_light_seen_timeout: 4.0 # seconds before resetting stale data
+stop_margin: 10.0 # meters before traffic light to stop
+car_on_path_dist: 2.0 # meters for detecting car on path
+car_in_front_angle: 0.7853981633974483 # radians (approx 45 degrees)
