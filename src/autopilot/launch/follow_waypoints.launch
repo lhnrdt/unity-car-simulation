@@ -83,9 +83,12 @@
     <node pkg="control" type="PIDcontrol" name="PIDcontrol" output="screen" />
 
     <!-- Visualization -->
+    <node pkg="state_machine" type="state_machine_node" name="state_machine" output="screen">
+        <rosparam file="$(find state_machine)/config/state_machine_params.yaml" command="load"/>
+    </node>
+
+
     <node pkg="rviz" type="rviz" name="rviz" args="-d $(find autopilot)/rviz/autopilot.rviz" />
 
     <!-- State Machine -->
-    <include file="$(find state_machine)/launch/state_machine.launch" />
-
 </launch>

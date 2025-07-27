@@ -63,6 +63,11 @@ class StateMachine {
   double traffic_light_stop_distance_;   // meters
   double emergency_stop_distance_;       // meters
   double state_update_rate_;             // Hz
+  // Additional parameters loaded from YAML
+  double no_traffic_light_seen_timeout_;            // seconds before resetting stale data
+  double stop_margin_;                   // meters before traffic light to stop
+  double car_on_path_dist_;              // meters for detecting car on path
+  double car_in_front_angle_;            // radians for front angle detection
 
   // Member variable to track last received traffic light message time
   ros::Time last_traffic_light_msg_time_;

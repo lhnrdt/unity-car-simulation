@@ -1,3 +1,4 @@
+#include "state_machine/state_machine_node.h"
 #include <actionlib/client/simple_action_client.h>
 #include <angles/angles.h>
 #include <control/StartStopAction.h>
@@ -14,19 +15,21 @@
 #include <limits>                 // for std::numeric_limits
 #include <memory>                 // for std::unique_ptr
 #include <string>                 // for std::string
-#include "state_machine/state_machine.h"
 
-StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
-
+StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), controller_running_(false), move_base_ac_(nullptr) {
   // Initialize state
   current_state_ = IDLE;
   current_state_string_ = "IDLE";
-
   // Load parameters from ROS parameter server
   nh_.param("obstacle_detection_threshold", obstacle_detection_threshold_, 5.0);
   nh_.param("traffic_light_stop_distance", traffic_light_stop_distance_, 50.0);
   nh_.param("emergency_stop_distance", emergency_stop_distance_, 10.0);
   nh_.param("state_update_rate", state_update_rate_, 10.0);
+  // Load additional parameters
+  nh_.param("no_traffic_light_seen_timeout", no_traffic_light_seen_timeout_, 4.0);
+  nh_.param("stop_margin", stop_margin_, 10.0);
+  nh_.param("car_on_path_dist", car_on_path_dist_, 2.0);
+  nh_.param("car_in_front_angle", car_in_front_angle_, 0.7853981633974483);
 
   // Initialize publishers
   driving_state_pub_ = nh_.advertise<communication::DrivingState>("/driving_state", 1);
@@ -129,14 +132,17 @@ void StateMachine::waypointPathCallback(const nav_msgs::Path::ConstPtr& msg) {
 
 void StateMachine::stateTimerCallback(const ros::TimerEvent& event) {
   // Reset traffic light state if no new data for 4 seconds
-  if (latest_traffic_light_state_ && (ros::Time::now() - last_traffic_light_msg_time_).toSec() > 4.0) {
+  if (latest_traffic_light_state_ &&
+      (ros::Time::now() - last_traffic_light_msg_time_).toSec() > no_traffic_light_seen_timeout_) {
     latest_traffic_light_state_.reset();
-    ROS_WARN_THROTTLE(4.0, "No traffic light data received for >4s, resetting state.");
+    ROS_WARN_THROTTLE(no_traffic_light_seen_timeout_, "No traffic light data received for >%.1fs, resetting state.",
+                      no_traffic_light_seen_timeout_);
   }
   // Reset cars state if no new data for 4 seconds
-  if (latest_cars_ && (ros::Time::now() - last_cars_msg_time_).toSec() > 4.0) {
+  if (latest_cars_ && (ros::Time::now() - last_cars_msg_time_).toSec() > no_traffic_light_seen_timeout_) {
     latest_cars_.reset();
-    ROS_WARN_THROTTLE(4.0, "No cars data received for >4s, resetting state.");
+    ROS_WARN_THROTTLE(no_traffic_light_seen_timeout_, "No cars data received for >%.1fs, resetting state.",
+                      no_traffic_light_seen_timeout_);
   }
   // Update state based on current conditions
   updateState();
@@ -201,10 +207,9 @@ void StateMachine::updateState() {
 
 // Helper to check for green light
 bool StateMachine::isTrafficLightGreen() {
-  if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-    return true;
-  }
-  if (latest_traffic_light_state_->state == communication::TrafficLight::GREEN) {
+  // Only proceed if a green light was detected
+  if (latest_traffic_light_state_ && latest_traffic_light_state_->detected &&
+      latest_traffic_light_state_->state == communication::TrafficLight::GREEN) {
     ROS_INFO_THROTTLE(2.0, "Traffic light is GREEN, can proceed.");
     return true;
   }
@@ -322,9 +327,8 @@ void StateMachine::sendStopAtRedLightGoal() {
   double ego_y = ego_pose.position.y;
   double ego_yaw = tf::getYaw(ego_pose.orientation);
 
-  // Stop a bit before the light
-  double stop_margin = 10.0;  // meters before the light
-  double goal_distance = std::max(0.0, stop_distance - stop_margin);
+  // Compute goal distance before the light using configured margin
+  double goal_distance = std::max(0.0, stop_distance - stop_margin_);
 
   // Compute goal position in front of the car
   double goal_x = ego_x + goal_distance * std::cos(ego_yaw);
@@ -396,8 +400,7 @@ bool StateMachine::isEmergencyStopRequired() {
   double wp_y = next_wp.position.y;
 
   // Thresholds
-  const double car_on_path_dist = 2.0;         // meters
-  const double car_in_front_angle = M_PI / 4;  // 45 degrees
+  // use configured member variables
 
   for (const auto& car : latest_cars_->cars) {
     double car_x = car.position.x;
@@ -413,7 +416,7 @@ bool StateMachine::isEmergencyStopRequired() {
     double angle_diff = std::fabs(angles::shortest_angular_distance(ego_yaw, angle_to_car));
 
     // Check if car is close to the path and in front
-    if (dist_to_wp < car_on_path_dist && angle_diff < car_in_front_angle) {
+    if (dist_to_wp < car_on_path_dist_ && angle_diff < car_in_front_angle_) {
       ROS_WARN_THROTTLE(1.0, "Emergency stop: Car detected on trajectory (dist=%.2f, angle=%.2f deg)", dist_to_wp,
                         angle_diff * 180.0 / M_PI);
       return true;
