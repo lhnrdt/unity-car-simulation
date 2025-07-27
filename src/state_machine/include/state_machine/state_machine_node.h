@@ -60,14 +60,17 @@ class StateMachine {
 
   // State machine parameters
   double obstacle_detection_threshold_;  // meters
-  double traffic_light_stop_distance_;   // meters
+  double traffic_light_consideration_distance_;   // meters
   double emergency_stop_distance_;       // meters
   double state_update_rate_;             // Hz
   // Additional parameters loaded from YAML
   double no_traffic_light_seen_timeout_;            // seconds before resetting stale data
-  double stop_margin_;                   // meters before traffic light to stop
+  double traffic_light_stop_distance_;                   // meters before traffic light to stop
   double car_on_path_dist_;              // meters for detecting car on path
   double car_in_front_angle_;            // radians for front angle detection
+  // Red-light ignore duration after green transition
+  double ignore_red_duration_;          // seconds to ignore red lights
+  ros::Time ignore_red_until_;          // time until which red lights are ignored
 
   // Member variable to track last received traffic light message time
   ros::Time last_traffic_light_msg_time_;

@@ -21,7 +21,7 @@ SegmentationDetector::SegmentationDetector(const Config& cfg, const ros::NodeHan
   sync_->registerCallback(boost::bind(&SegmentationDetector::all_images_received_callback, this, _1, _2, _3));
   // Publisher for detected lights and visualization
   lights_pub_ = nh_.advertise<communication::TrafficLights>(cfg.traffic_lights_topic, 1);
-  vis_pub_ = it_.advertise("vis_img", 1);
+  vis_pub_ = it_.advertise(cfg_.visualization_topic, 1);
   // Throttle processing rate from configuration
   throttle_interval_ = ros::Duration(1.0 / cfg_.throttle_rate);
   last_process_time_ = ros::Time(0);
