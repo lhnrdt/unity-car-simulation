@@ -31,7 +31,7 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
 
   // Initialize subscribers
   traffic_light_state_sub_ =
-  nh_.subscribe("/perception/traffic_lights", 1, &StateMachine::trafficLightStateCallback, this);
+      nh_.subscribe("/perception/traffic_lights", 1, &StateMachine::trafficLightStateCallback, this);
   cars_sub_ = nh_.subscribe("/perception/cars", 1, &StateMachine::carsCallback, this);
   odometry_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1, &StateMachine::odometryCallback, this);
   waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this);  // New subscriber
@@ -62,7 +62,6 @@ StateMachine::~StateMachine() {
 void StateMachine::trafficLightStateCallback(const communication::TrafficLights::ConstPtr& msg) {
   if (!msg || msg->lights.empty()) {
     latest_traffic_light_state_.reset();
-    ROS_WARN_THROTTLE(2.0, "No traffic lights detected in message.");
     return;
   }
   // Find the traffic light with the highest confidence, ignoring YELLOW
@@ -108,8 +107,10 @@ void StateMachine::carsCallback(const communication::Cars::ConstPtr& msg) {
   latest_cars_ = msg;
   last_cars_msg_time_ = ros::Time::now();
   ROS_DEBUG("Received %lu cars", msg->cars.size());
-  ROS_INFO_THROTTLE(2.0, "[Cars] Detected %lu car(s). Closest car distance: %.2f m", msg->cars.size(),
-                    (msg->cars.empty() ? -1.0 : msg->cars[0].distance));
+  if (msg->cars.size() > 0) {
+    ROS_INFO_THROTTLE(2.0, "[Cars] Detected %lu car(s). Closest car distance: %.2f m", msg->cars.size(),
+                      (msg->cars.empty() ? -1.0 : msg->cars[0].distance));
+  }
 }
 
 void StateMachine::odometryCallback(const geometry_msgs::PoseStamped::ConstPtr& msg) {
