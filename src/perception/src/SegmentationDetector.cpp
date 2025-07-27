@@ -100,14 +100,7 @@ bool SegmentationDetector::process_region(const cv::Rect& region, const cv::Mat&
   // Extract the region of interest from the RGB image
   cv::Mat roi = rgb_img(roiRect);
   // Classify the traffic light state using the image classifier
-  TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
-
-  // Discard low-confidence classifications based on config
-  if (current_state.confidence < cfg_.min_confidence)
-    return false;
-
-  // calculate distance
-  current_state.distance = ImageClassifier::compute_distance(roiRect, depth_img, cfg_);
+  TrafficLightState current_state = ImageClassifier::classify_image(roiRect, depth_img, roi, cfg_);
 
   // Draw the rectangle on the annotated image
   draw_region(roiRect, annotated_img, current_state);

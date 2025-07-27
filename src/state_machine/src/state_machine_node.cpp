@@ -34,6 +34,8 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), controller_running_(f
   nh_.param("ignore_red_duration", ignore_red_duration_, 8.0);
   // Initialize ignore red until time
   ignore_red_until_ = ros::Time(0);
+  red_detection_count_ = 0;
+  green_detection_count_ = 0;
 
   // Initialize publishers
   driving_state_pub_ = nh_.advertise<communication::DrivingState>("/driving_state", 1);
@@ -82,7 +84,28 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
     }
   }
   if (best_light) {
-    // Store as a shared pointer for compatibility
+    // update detection counters for red/green
+    if (best_light->state == communication::TrafficLight::RED) {
+      red_detection_count_++;
+      green_detection_count_ = 0;
+    } else if (best_light->state == communication::TrafficLight::GREEN) {
+      green_detection_count_++;
+      red_detection_count_ = 0;
+    } else {
+      // reset counters for other colors
+      red_detection_count_ = 0;
+      green_detection_count_ = 0;
+    }
+    // only accept RED/GREEN after 3 consecutive detections
+    if ((best_light->state == communication::TrafficLight::RED && red_detection_count_ < 3) ||
+        (best_light->state == communication::TrafficLight::GREEN && green_detection_count_ < 3)) {
+      ROS_DEBUG("Ignoring %s, count %d/%d",
+                best_light->state == communication::TrafficLight::RED ? "RED" : "GREEN",
+                best_light->state == communication::TrafficLight::RED ? red_detection_count_ : green_detection_count_,
+                3);
+      return;
+    }
+    // Store as a shared pointer after consistent detection
     latest_traffic_light_state_ = boost::make_shared<communication::TrafficLight>(*best_light);
     last_traffic_light_msg_time_ = ros::Time::now();
     ROS_DEBUG("Traffic light state: %u, detected: %s, distance: %.2f, confidence: %.2f", best_light->state,
@@ -105,6 +128,26 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
     ROS_INFO_THROTTLE(2.0, "[TrafficLight] State: %u (%s), Detected: %s, Distance: %.2f m, Confidence: %.2f",
                       best_light->state, color_state.c_str(), best_light->detected ? "true" : "false",
                       best_light->distance, best_light->confidence);
+    // update detection counters for red/green
+    if (best_light->state == communication::TrafficLight::RED) {
+      red_detection_count_++;
+      green_detection_count_ = 0;
+    } else if (best_light->state == communication::TrafficLight::GREEN) {
+      green_detection_count_++;
+      red_detection_count_ = 0;
+    } else {
+      // reset counters for other colors
+      red_detection_count_ = 0;
+      green_detection_count_ = 0;
+    }
+    // only accept red/green after 3 consecutive detections
+    if ((best_light->state == communication::TrafficLight::RED && red_detection_count_ < 3) ||
+        (best_light->state == communication::TrafficLight::GREEN && green_detection_count_ < 3)) {
+      ROS_DEBUG("Ignoring %s, count %d/%d", best_light->state == communication::TrafficLight::RED ? "RED" : "GREEN",
+                best_light->state == communication::TrafficLight::RED ? red_detection_count_ : green_detection_count_,
+                3);
+      return;
+    }
   } else {
     latest_traffic_light_state_.reset();
     ROS_WARN_THROTTLE(2.0, "No valid (non-YELLOW) traffic light found in message.");

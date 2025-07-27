@@ -76,15 +76,17 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
     }
   }
 
-  lights_pub_.publish(traffic_light_msgs);
+  if (!traffic_light_msgs.lights.empty()) {
+    lights_pub_.publish(traffic_light_msgs);
 
-  // Publish the annotated image for visualization
-  cv_bridge::CvImage vis_msg;
-  vis_msg.header.stamp = ros::Time::now();
-  vis_msg.header.frame_id = "camera_frame";  // Adjust as needed
-  vis_msg.encoding = sensor_msgs::image_encodings::BGR8;
-  vis_msg.image = annotated_image;
-  vis_pub_.publish(vis_msg.toImageMsg());
+    // Publish the annotated image for visualization
+    cv_bridge::CvImage vis_msg;
+    vis_msg.header.stamp = ros::Time::now();
+    vis_msg.header.frame_id = "camera_frame";  // Adjust as needed
+    vis_msg.encoding = sensor_msgs::image_encodings::BGR8;
+    vis_msg.image = annotated_image;
+    vis_pub_.publish(vis_msg.toImageMsg());
+  }
 }
 
 bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img, const cv::Mat& depth_img,
@@ -102,15 +104,7 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
   // Extract the region of interest from the RGB image
   cv::Mat roi = annotated_img(region);
   // Classify the traffic light state using the image classifier
-  TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
-
-  // Discard low-confidence classifications based on config TODO: reactive
-  if (current_state.confidence < cfg_.min_confidence) {
-    return false;  // Skip processing if confidence is below threshold
-  }
-
-  // calculate distance
-  current_state.distance = ImageClassifier::compute_distance(region, depth_img, cfg_);
+  TrafficLightState current_state = ImageClassifier::classify_image(region, depth_img, roi, cfg_);
 
   // Draw the rectangle on the annotated image
   draw_region(region, annotated_img, current_state);

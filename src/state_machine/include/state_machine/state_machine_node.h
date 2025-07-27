@@ -74,7 +74,11 @@ class StateMachine {
 
   // Member variable to track last received traffic light message time
   ros::Time last_traffic_light_msg_time_;
-  ros::Time last_cars_msg_time_;  // New member variable for cars message time
+  // Member variable to track last received cars message time
+  ros::Time last_cars_msg_time_;
+  // Counters for consecutive state detections
+  int red_detection_count_;
+  int green_detection_count_;
 
   // Controller action client
   std::unique_ptr<actionlib::SimpleActionClient<control::StartStopAction> > controller_action_client_; 

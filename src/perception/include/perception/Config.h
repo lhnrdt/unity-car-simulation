@@ -61,6 +61,11 @@ struct Config {
   // Processing throttle rate in Hz (optional)
   float throttle_rate;
 
+  // Classifier sensitivity parameters
+  float sensitivity_factor;        // factor to adjust classifier sensitivity
+  float epsilon;                   // small value to avoid division by zero
+  float yellow_confidence_factor;  // factor to adjust yellow confidence
+
   // Load ALL params from the ~ namespace
   static Config fromRos(const ros::NodeHandle& nh) {
     Config c;
@@ -110,6 +115,10 @@ struct Config {
              0.35f);  // max allowed depth deviation of each traffic light pixel wrt to the center (m)
     nh.param("depth_deviation_tol", c.depth_deviation_tol,
              0.1f);  // Fraction of pixels allowed to exceed the max depth deviation threshold
+    // Classifier sensitivity parameters
+    nh.param("sensitivity_factor", c.sensitivity_factor, 10.0f);
+    nh.param("epsilon", c.epsilon, 1e-6f);
+    nh.param("yellow_confidence_factor", c.yellow_confidence_factor, 0.99f);
     return c;
   }
 };

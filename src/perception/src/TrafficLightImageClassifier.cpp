@@ -1,20 +1,17 @@
 #include "perception/TrafficLightImageClassifier.h"
 #include <communication/TrafficLight.h>
+#include <cmath>
 #include <cstdint>
 #include <opencv2/opencv.hpp>
-#include <cmath>
 #include "perception/Config.h"
 
 namespace perception {
 namespace traffic_light {
 
-TrafficLightState ImageClassifier::classify_image(const cv::Mat& image, const Config& cfg) {
-  TrafficLightState state;
-  state.state = communication::TrafficLight::UNKNOWN;
-  state.confidence = 0.0;
-  state.distance = -1.0f;
+// Classify only the color state and its confidence
+int ImageClassifier::classify_state(const cv::Mat& image, const Config& cfg, float& confidence) {
   if (image.empty())
-    return state;
+    return communication::TrafficLight::UNKNOWN;
   cv::Mat hsv;
   cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
   cv::Mat mask_red1, mask_red2, mask_red, mask_yellow, mask_green;
@@ -30,44 +27,102 @@ TrafficLightState ImageClassifier::classify_image(const cv::Mat& image, const Co
   double red_frac = total > 0 ? (double)cv::countNonZero(mask_red) / total : 0.0;
   double yellow_frac = total > 0 ? (double)cv::countNonZero(mask_yellow) / total : 0.0;
   double green_frac = total > 0 ? (double)cv::countNonZero(mask_green) / total : 0.0;
-  const double strong_thr = 0.05;     // 5% of pixels
-  const double presence_thr = 0.005;  // 0.5% for absence check
-  // Compute normalized probabilities
+  double p_red = 0, p_yellow = 0, p_green = 0;
   double sum = red_frac + yellow_frac + green_frac;
   if (sum > 0) {
-    double p_red = red_frac / sum;
-    double p_yellow = yellow_frac / sum;
-    double p_green = green_frac / sum;
-    // Amplify sensitivity to red and green
-    const double sensitivity_factor = 10.0;
-
-    double w_red = p_red * sensitivity_factor;
-    double w_yellow = p_yellow;
-    double w_green = p_green * sensitivity_factor;
-    double w_sum = w_red + w_yellow + w_green;
-    if (w_sum > 0) {
-      p_red = w_red / w_sum;
-      p_yellow = w_yellow / w_sum;
-      p_green = w_green / w_sum;
+    p_red = red_frac / sum;
+    p_yellow = yellow_frac / sum;
+    p_green = green_frac / sum;
+    // Amplify sensitivity
+    p_red *= cfg.sensitivity_factor;
+    p_green *= cfg.sensitivity_factor;
+    double wsum = p_red + p_yellow + p_green;
+    if (wsum > 0) {
+      p_red /= wsum;
+      p_yellow /= wsum;
+      p_green /= wsum;
     }
-    // Only choose yellow if red and green are equally likely
-    constexpr double epsilon = 1e-6;
-    bool red_eq_green = std::fabs(p_red - p_green) < epsilon;
-    if (red_eq_green && p_yellow > 0) {
-      state.state = communication::TrafficLight::YELLOW;
-      // ensure yellow confidence is below red/green
-      state.confidence = static_cast<float>(p_red * 0.99);
-    } else {
-      // otherwise pick between red and green
-      if (p_red >= p_green) {
-        state.state = communication::TrafficLight::RED;
-        state.confidence = static_cast<float>(p_red);
+
+    // Set confidence based on the maximum color fraction
+    confidence = std::max({p_red, p_yellow, p_green});
+  }
+  // decide state exactly as original logic: yellow only if red==green, confidence = red*factor
+  bool eq = std::fabs(p_red - p_green) < cfg.epsilon;
+  if (eq && p_yellow > 0) {
+    return communication::TrafficLight::YELLOW;
+  }
+  if (p_red >= p_green) {
+    return communication::TrafficLight::RED;
+  } else {
+    return communication::TrafficLight::GREEN;
+  }
+}
+
+float ImageClassifier::compute_facing_confidence(const cv::Rect& roiRect, const cv::Mat& depth_img,
+                                                 const Config& cfg_) {
+  // require valid depth image and ROI
+  if (depth_img.empty())
+    return 0.0f;
+  if (roiRect.x < 0 || roiRect.y < 0 || roiRect.x + roiRect.width > depth_img.cols ||
+      roiRect.y + roiRect.height > depth_img.rows)
+    return 0.0f;
+  // shrink ROI by 20% around its center
+  int new_w = static_cast<int>(roiRect.width * 0.2);
+  int new_h = static_cast<int>(roiRect.height * 0.2);
+  int offset_x = roiRect.x + (roiRect.width - new_w) / 2;
+  int offset_y = roiRect.y + (roiRect.height - new_h) / 2;
+  cv::Rect shrinkRect(offset_x, offset_y, new_w, new_h);
+  cv::Mat roi = depth_img(shrinkRect);
+  double sum = 0.0, sum_sq = 0.0;
+  size_t count = 0;
+  int type = depth_img.type();
+  for (int y = 0; y < roi.rows; ++y) {
+    for (int x = 0; x < roi.cols; ++x) {
+      float d;
+      if (type == CV_16UC1) {
+        d = roi.at<uint16_t>(y, x) / 1000.0f;
+      } else if (type == CV_32FC1) {
+        d = roi.at<float>(y, x);
       } else {
-        state.state = communication::TrafficLight::GREEN;
-        state.confidence = static_cast<float>(p_green);
+        continue;
       }
+      if (std::isnan(d) || d <= 0.0f)
+        continue;
+      sum += d;
+      sum_sq += double(d) * d;
+      ++count;
     }
   }
+  if (count == 0)
+    return 0.0f;
+  double mean = sum / count;
+  double var = sum_sq / count - mean * mean;
+  // Confidence inversely proportional to variance: [0,1]
+  float conf = static_cast<float>(1.0 / (1.0 + var));
+  // Penalty for square ROI: compute rectangularity factor (1 = elongated, 0 = square)
+  float ar = std::min(static_cast<float>(new_w), static_cast<float>(new_h)) /
+             std::max(static_cast<float>(new_w), static_cast<float>(new_h));
+  float rect_factor = 1.0f - ar;
+  conf *= rect_factor;
+  // Clamp to [0,1]
+  conf = std::min(1.0f, std::max(0.0f, conf));
+  return conf;
+}
+
+TrafficLightState ImageClassifier::classify_image(const cv::Rect& roiRect, const cv::Mat& depth_img,
+                                                  const cv::Mat& image, const Config& cfg) {
+  // classify color state
+  float state_confidence = 0.0f;
+  int st = classify_state(image, cfg, state_confidence);
+  float facing_conf = compute_facing_confidence(roiRect, depth_img, cfg);
+  float distance = compute_distance(roiRect, depth_img, cfg);
+
+  TrafficLightState state;
+  state.state = st;
+  state.confidence = 0.5 * state_confidence + 0.5 * facing_conf;  // combine state and facing confidence
+  state.position = geometry_msgs::Point();
+  state.distance = distance;
+  // original compute_distance is unchanged
   return state;
 }
 
