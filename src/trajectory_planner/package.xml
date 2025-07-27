@@ -81,7 +81,4 @@
   <exec_depend>communication</exec_depend>
   <build_depend>communication</build_depend>
   <!-- The export tag contains other, unspecified, tags -->
-  <export>
-    <costmap_2d plugin="${prefix}/costmap_plugins.xml"/>
-  </export>
 </package>

@@ -49,7 +49,9 @@
 
 
     <!-- Mapping -->
-    <node pkg="trajectory_planner" type="map_publisher_node" name="map_publisher_node" output="screen"/>
+    <node name="map_publisher_node" pkg="trajectory_planner" type="map_publisher_node" output="screen">
+        <rosparam file="$(find trajectory_planner)/config/map_publisher.yaml" command="load" />
+    </node>
     <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
         <rosparam command="load" file="$(find perception)/config/octomap_server.yml" />
         <remap from="cloud_in" to="/perception/pcl/points_throttled" />
