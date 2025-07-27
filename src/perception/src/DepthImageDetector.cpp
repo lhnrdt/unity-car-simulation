@@ -54,7 +54,6 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
   cv::Mat depth_meters_cropped;
 
   if (!crop_and_process_depth_image(depth_img, depth_meters_cropped, depth_normalized)) {
-    ROS_WARN("Failed to process depth image.");
     return;  // Skip processing if depth image is invalid
   }
 
@@ -66,7 +65,6 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
   int x_offset = (depth_img.cols - depth_meters_cropped.cols) >> 1;
   find_regions(depth_normalized, depth_meters_cropped, traffic_light_regions, x_offset);
 
-  ROS_WARN_STREAM("Detected " << traffic_light_regions.size() << " traffic light regions.");
 
   // Sort regions by area in descending order to prioritize larger regions
   std::sort(traffic_light_regions.begin(), traffic_light_regions.end(),
@@ -95,13 +93,11 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
                                         cv::Mat& annotated_img, communication::TrafficLight& out_msg) {
   // Ensure the region is within bounds
   if (region.empty()) {
-    ROS_WARN("Empty region detected, skipping processing.");
     return false;
   }
 
   // // expand and clamp ROI via helper
   if (!expand_roi(region, rgb_img.size())) {
-    ROS_WARN("Failed to expand ROI, skipping processing.");
     return false;  // Skip processing if ROI expansion fails
   }
 
@@ -112,7 +108,6 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
 
   // Discard low-confidence classifications based on config TODO: reactive
   if (current_state.confidence < cfg_.min_confidence) {
-    ROS_WARN("Low confidence classification (%f), skipping region.", current_state.confidence);
     return false;  // Skip processing if confidence is below threshold
   }
 
@@ -207,16 +202,13 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
       if (corner_mask.at<uchar>(y, x))
         corner_coords.emplace_back(x, y);
   if (corner_coords.empty()) {
-    ROS_WARN("No valid corner points found in the depth image.");
     return;  // No corners found, exit early
   }
 
   auto candidates = group_corners_into_candidates(corner_coords, corner_mask);
 
-  ROS_WARN_STREAM("Found " << candidates.size() << " candidate regions in the depth image.");
   std::vector<std::map<std::string, cv::Point>> valid_candidates;
 
-  ROS_WARN_STREAM("Filtering candidates based on depth and size thresholds.");
   for (const auto& candidate : candidates) {
 
     std::vector<int> ys, xs;
@@ -259,10 +251,8 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
     }
   }
 
-  ROS_WARN_STREAM("Found " << valid_candidates.size() << " valid candidates after filtering.");
   std::vector<std::map<std::string, cv::Point>> approved_candidates;
 
-  ROS_WARN_STREAM("Removing near-duplicates and similar candidates.");
   std::unordered_set<int> rejected_candidates;
   for (size_t i = 0; i < valid_candidates.size(); ++i) {
     auto& cand = valid_candidates[i];
