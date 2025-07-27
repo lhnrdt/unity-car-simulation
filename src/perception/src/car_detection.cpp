@@ -16,10 +16,16 @@ int main(int argc, char** argv) {
   // Load parameters
   traffic_light::Config config = traffic_light::Config::fromRos(node_handle);
 
-  // Instantiate the modular car detector core
-  carDetection::CarDetectorCore detector(config, node_handle);
+  // Only instantiate car detector if semantic segmentation is available
+  if (config.use_semantic) {
+    // Instantiate the modular car detector core
+    carDetection::CarDetectorCore detector(config, node_handle);
+    
+    // Enter the ROS event loop
+    ros::spin();
+  } else {
+    // Don't do car detection - just exit
+  }
 
-  // Enter the ROS event loop
-  ros::spin();
   return 0;
 }
