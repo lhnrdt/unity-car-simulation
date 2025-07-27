@@ -1,5 +1,7 @@
+
 cmake_minimum_required(VERSION 3.0.2)
-project(trajectory_planner)
+cmake_policy(SET CMP0048 NEW)
+project(trajectory_planner VERSION 0.0.0)
 
 ## Compile as C++11, supported in ROS Kinetic and newer
 # add_compile_options(-std=c++11)
@@ -64,6 +66,7 @@ find_package(yaml-cpp REQUIRED)
 ## Generate services in the 'srv' folder
 add_service_files(
   FILES
+  SetPlannerMode.srv
 )
 
 ## Generate actions in the 'action' folder
@@ -109,10 +112,10 @@ generate_messages(
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
 catkin_package(
-#  INCLUDE_DIRS include
-#  LIBRARIES trajectory_planner
+  INCLUDE_DIRS include
+  # LIBRARIES trajectory_planner  # header-only, no library to export
   CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf communication roslib message_runtime
-#  DEPENDS system_lib
+  # DEPENDS system_lib  # removed undefined dependency
 )
 
 ###########
@@ -122,7 +125,7 @@ catkin_package(
 ## Specify additional locations of header files
 ## Your package locations should be listed before other locations
 include_directories(
-# include
+  include
   ${catkin_INCLUDE_DIRS}
 )
 

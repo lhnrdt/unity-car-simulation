@@ -30,6 +30,11 @@
         <rosparam command="load" file="$(find perception)/config/pointcloud_processing.yml" />
     </node>
 
+    <!-- Throttle pointcloud for octomap updates (CLI throttle messages) -->
+    <node pkg="topic_tools" type="throttle" name="throttle_pcl" output="screen" args="messages /perception/pcl/points_preprocessed 5 /perception/pcl/points_throttled">
+        <param name="wall_clock" value="true"/>
+        <param name="lazy" value="true"/>
+    </node>
 
 
     <!-- Perception -->
@@ -46,13 +51,15 @@
     <!-- Mapping -->
     <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
         <rosparam command="load" file="$(find perception)/config/octomap_server.yml" />
-        <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
+        <remap from="cloud_in" to="/perception/pcl/points_throttled" />
     </node>
 
     <!-- Planning -->
     <rosparam file="$(find trajectory_planner)/config/waypoints.yaml" command="load"/>
     <node pkg="trajectory_planner" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
-    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
+    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen">
+        <rosparam command="load" file="$(find trajectory_planner)/config/waypoint_publisher.yaml" />
+    </node>
     <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node" name="slice_laserscan">
         <rosparam command="load" file="$(find perception)/config/slice_laserscan.yml" />
         <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>

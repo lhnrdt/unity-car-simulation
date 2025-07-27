@@ -1,13 +1,11 @@
 global_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: 1.0
-  publish_frequency: 1.0
-  transform_tolerance: 1.0
+  update_frequency: 20.0
+  publish_frequency: 20.0
 
-  # footprint: [[-2.2, -1.0], [-2.2, 1.0], [2.2, 1.0], [2.2, -1.0]]
   footprint_padding: 0.0
-  robot_radius: 0.0
+  robot_radius: .1
 
   plugins:
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
@@ -15,9 +13,10 @@ global_costmap:
 
   static_layer:
     map_topic: /projected_map
-    subscribe_to_updates: true
+    subscribe_to_updates: true # receive online map updates
     track_unknown_space: false
-    use_maximum: false
+    transform_tolerance: 0.1 # seconds
+    # use_maximum: false
 
   inflation_layer:
     cost_scaling_factor: 1.0

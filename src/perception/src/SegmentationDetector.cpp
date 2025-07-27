@@ -3,8 +3,8 @@
 #include <iomanip>
 #include <opencv2/opencv.hpp>
 #include <sstream>
-#include "perception/TrafficLightImageClassifier.h"
 #include "perception/ImageToWorldProjector.h"
+#include "perception/TrafficLightImageClassifier.h"
 
 namespace perception {
 namespace traffic_light {
@@ -35,9 +35,6 @@ void SegmentationDetector::all_images_received_callback(const sensor_msgs::Image
   if ((now - last_process_time_) < throttle_interval_)
     return;
   last_process_time_ = now;
-
-  ROS_WARN("HELLO!");
-
   // Convert ROS images to OpenCV format
   // semantic camera publishes color-coded segmentation (BGR8)
   cv::Mat semantic_img = cv_bridge::toCvCopy(semantic_msg, sensor_msgs::image_encodings::BGR8)->image;
@@ -168,7 +165,7 @@ communication::TrafficLight SegmentationDetector::build_traffic_light_msg(const 
   tl_msg.isNew = false;
 
   // Add projection to world
- /*static perception::ImageToWorldProjector projector;
+  /*static perception::ImageToWorldProjector projector;
   auto proj_result = projector.projectToWorld(
       roiRect, state.distance,
       "OurCar/Sensors/DepthCamera, "world",

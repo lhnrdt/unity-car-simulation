@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
   // Instantiate the correct detector based on the 'use_semantic' flag
   // if (config.use_semantic) {
   // Segmentation-based detection: RGB + semantic (+ optional depth)
-  // SegmentationDetector detector(config, node_handle);
+  // SegmentationDetector detector(config, public_nh);
   // } else {
   // Depth-based detection: synchronized RGB-left, RGB-right, and depth
   CameraInfoManager camera_info_manager;
