@@ -1,8 +1,8 @@
 # State Machine parameters
 # Distances and timeouts
 obstacle_detection_threshold: 5.0 # meters
-traffic_light_consideration_distance: 50.0 # how many meters before a traffic light is considered for stopping
-stop_margin: 60.0 # how many meters before traffic light to stop
+traffic_light_consideration_distance: 30.0 # how many meters before a traffic light is considered for stopping
+traffic_light_stop_distance: 4.0 # how many meters before traffic light to stop
 emergency_stop_distance: 10.0 # meters
 state_update_rate: 10.0 # Hz
 no_traffic_light_seen_timeout: 30.0 # seconds before resetting stale data
