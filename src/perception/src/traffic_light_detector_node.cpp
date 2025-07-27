@@ -25,9 +25,9 @@ int main(int argc, char** argv) {
 
   SegmentationDetector detector(config, public_nh);
 
-  // CameraInfoManager camera_info_manager;
-  // camera_info_manager.subscribe(config, public_nh);
-  // DepthImageDetector detector(config, private_nh, camera_info_manager);
+  //CameraInfoManager camera_info_manager;
+  //camera_info_manager.subscribe(config, public_nh);
+  //DepthImageDetector detector(config, private_nh, camera_info_manager);
 
   // Enter the ROS event loop
   ros::spin();

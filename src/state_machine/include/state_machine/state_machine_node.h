@@ -43,11 +43,12 @@ class StateMachine {
   ros::Subscriber waypoint_path_sub_;  // subscriber for /waypoint_path
   ros::Subscriber cars_sub_;           // /perception/cars
 
+
   // Timer for state machine updates
   ros::Timer state_timer_;
 
   // Current state and data
-  enum DrivingState { IDLE, FOLLOW_PATH, STOP_AT_TRAFFIC_LIGHT, EMERGENCY_STOP, ERROR };
+  enum DrivingState { IDLE, FOLLOW_PATH, STOP_AT_TRAFFIC_LIGHT, ERROR };
 
   DrivingState current_state_;
   std::string current_state_string_;
@@ -59,15 +60,15 @@ class StateMachine {
   communication::Cars::ConstPtr latest_cars_;
 
   // State machine parameters
-  double obstacle_detection_threshold_;  // meters
-  double traffic_light_consideration_distance_;   // meters
-  double emergency_stop_distance_;       // meters
   double state_update_rate_;             // Hz
+  double emergency_stop_distance_;       // meters
+  
   // Additional parameters loaded from YAML
   double no_traffic_light_seen_timeout_;            // seconds before resetting stale data
   double traffic_light_stop_distance_;                   // meters before traffic light to stop
-  double car_on_path_dist_;              // meters for detecting car on path
-  double car_in_front_angle_;            // radians for front angle detection
+  double traffic_light_consideration_distance_;  // meters to consider traffic light
+  double traffic_light_confidence_threshold_; // minimum confidence to consider a traffic light
+  double traffic_light_detection_count_threshold; // number of detections to confirm a traffic light state
   // Red-light ignore duration after green transition
   double ignore_red_duration_;          // seconds to ignore red lights
   ros::Time ignore_red_until_;          // time until which red lights are ignored
@@ -96,16 +97,17 @@ class StateMachine {
 
   // State machine logic functions
   void updateState();
+  void UpdateLastDetectedTrafficLight(const communication::TrafficLight* best_light);
   void startController();
   void sendStopAtRedLightGoal();
   void forceStopCar();
+  move_base_msgs::MoveBaseGoal createStopAtRedLightGoal(double traffic_light_distance);
   void publishState(DrivingState state);
   void transitionToState(DrivingState new_state);
   std::string stateToString(DrivingState state);
 
   // Helper functions
   bool needToStopForTrafficLight();
-  bool isEmergencyStopRequired();
   bool areWaypointsAvailable();
   bool isTrafficLightGreen();
 };

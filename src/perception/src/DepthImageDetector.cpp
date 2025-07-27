@@ -202,6 +202,8 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
     return;  // No corners found, exit early
   }
 
+  
+
   auto candidates = group_corners_into_candidates(corner_coords, corner_mask);
 
   std::vector<std::map<std::string, cv::Point>> valid_candidates;
@@ -321,63 +323,72 @@ bool DepthImageDetector::crop_and_process_depth_image(const cv::Mat& depth_img, 
   return true;
 }
 
+std::vector<cv::Point> getNonZeroPointsInROI(const cv::Mat& mask, const cv::Rect& roi, std::vector<cv::Point>& points_in_roi) {
+
+    // Ensure the ROI is within bounds of the mask
+    cv::Rect image_bounds(0, 0, mask.cols, mask.rows);
+    cv::Rect valid_roi = roi & image_bounds;  // intersection
+
+    // Extract region of interest
+    cv::Mat mask_roi = mask(valid_roi);
+
+    // Find non-zero pixels in ROI (local coordinates)
+    cv::findNonZero(mask_roi, points_in_roi);
+
+    // Offset points to global image coordinates
+    for (cv::Point& pt : points_in_roi) {
+        pt.x += valid_roi.x;
+        pt.y += valid_roi.y;
+    }
+    return points_in_roi;
+} 
+
 std::vector<std::vector<cv::Point>> DepthImageDetector::group_corners_into_candidates(
     const std::vector<cv::Point>& corners, const cv::Mat& corner_mask) const {
-
+  
   std::vector<std::vector<cv::Point>> traffic_light_candidates;
+  int tol = 2;
+  std::vector<cv::Point> first_corner_candidates, second_corner_candidates, third_corner_candidates;
+  std::vector<cv::Point> first_corners;
 
   for (size_t i = corners.size() - 1; i >= 0; --i) {
     cv::Point fourth_corner = corners[i];
     int y4 = corners[i].y, x4 = corners[i].x;
-    if (y4 < cfg_.min_height_pix)
-      break;
-    std::vector<std::pair<cv::Point, int>> third_corner_candidates, second_corner_candidates;
+    if (y4 < cfg_.min_height_pix) break;
 
-    for (size_t width = cfg_.min_width_pix; width <= cfg_.max_width_pix; ++width) {
-      int x3 = x4 - width + 1;
-      if (corner_mask.at<uchar>(y4, x3)) {
-        cv::Point third_corner(x3, y4);
-        third_corner_candidates.emplace_back(third_corner, width);
-      } else if (corner_mask.at<uchar>(y4 - 1, x3)) {
-        cv::Point third_corner(x3, y4);
-        third_corner_candidates.emplace_back(third_corner, width);
-      } else if (corner_mask.at<uchar>(y4 + 1, x3)) {
-        cv::Point third_corner(x3, y4);
-        third_corner_candidates.emplace_back(third_corner, width);
-      }
+    cv::Rect roi(x4 - tol, y4 - cfg_.max_height_pix, 2 * tol + 1, cfg_.max_height_pix - cfg_.min_height_pix + 1);
+    getNonZeroPointsInROI(corner_mask, roi, second_corner_candidates);
+    if (second_corner_candidates.empty()) {
+      continue;  // No valid second corners found
     }
-    if (third_corner_candidates.empty())
-      continue;
 
-    for (size_t j = i; j < corners.size(); --j) {
-      int y2 = corners[j].y, x2 = corners[j].x;
-      int height = y4 - y2 + 1;
-      if (x2 != x4 || height > cfg_.max_height_pix)
-        break;
-      if (height >= cfg_.min_height_pix)
-        second_corner_candidates.emplace_back(corners[j], height);
+    roi = cv::Rect(x4 - cfg_.max_width_pix, y4 - tol, cfg_.max_width_pix - cfg_.min_width_pix + 1, 2 * tol + 1);
+    getNonZeroPointsInROI(corner_mask, roi, third_corner_candidates);
+    if (third_corner_candidates.empty()) {
+      continue;  // No valid third corners found
     }
-    if (second_corner_candidates.empty())
-      continue;
 
     for (size_t idx = 0; idx < third_corner_candidates.size(); ++idx) {
-      const cv::Point& third_corner = third_corner_candidates[idx].first;
-      int width = third_corner_candidates[idx].second;
+      const cv::Point& third_corner = third_corner_candidates[idx];
+      int width = third_corner.x - x4 + 1;
       int x3 = third_corner.x;
       for (size_t jdx = 0; jdx < second_corner_candidates.size(); ++jdx) {
-        const cv::Point& second_corner = second_corner_candidates[jdx].first;
-        int height = second_corner_candidates[jdx].second;
+        const cv::Point& second_corner = second_corner_candidates[jdx];
+        int height = second_corner.y - y4 + 1;
         int y2 = second_corner.y;
         float aspect_ratio = height / float(width);
         if (aspect_ratio >= cfg_.min_aspect_ratio && aspect_ratio <= cfg_.max_aspect_ratio) {
-          cv::Point first_corner(x3, y2);
-          bool first_corner_exists =
-              (std::find(corners.begin(), corners.begin() + i + 1, first_corner) != corners.begin() + i + 1);
-          if (first_corner_exists)
+          roi = cv::Rect(x3 - tol, y2 - tol, 2 * tol + 1, 2 * tol + 1);
+          getNonZeroPointsInROI(corner_mask, roi, first_corners);
+          for (const auto& first_corner : first_corners) {
             traffic_light_candidates.push_back({first_corner, second_corner, third_corner, fourth_corner});
+          }
+          first_corners.clear();
         }
       }
     }
+    second_corner_candidates.clear();
+    third_corner_candidates.clear();
   }
   return traffic_light_candidates;
 }
@@ -449,6 +460,8 @@ cv::Mat DepthImageDetector::create_center_image(const cv::Mat& left_img, const c
   cv::filter2D(center_img, center_img, -1, kernel);
   return center_img;
 }
+
+
 
 }  // namespace traffic_light
 }  // namespace perception
