@@ -444,6 +444,7 @@ bool StateMachine::needToStopForTrafficLight() {
   // If within ignore duration after green transition, do not stop for red
   if (ros::Time::now() < ignore_red_until_) {
     ROS_INFO_THROTTLE(.5, "Ignoring red lights, within grace period");
+    latest_traffic_light_state_.reset();  // Reset state to avoid stopping
     return false;
   }
 

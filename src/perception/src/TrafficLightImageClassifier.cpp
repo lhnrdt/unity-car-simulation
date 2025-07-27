@@ -114,7 +114,7 @@ TrafficLightState ImageClassifier::classify_image(const cv::Rect& roiRect, const
   // classify color state
   float state_confidence = 0.0f;
   int st = classify_state(image, cfg, state_confidence);
-  // float facing_conf = compute_facing_confidence(roiRect, depth_img, cfg);
+  float facing_conf = compute_facing_confidence(roiRect, depth_img, cfg);
   float distance = compute_distance(roiRect, depth_img, cfg);
 
   TrafficLightState state;

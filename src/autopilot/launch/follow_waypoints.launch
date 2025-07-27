@@ -14,16 +14,13 @@
     <!-- Nodelets and PointCloud Processing -->
     <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
     <node pkg="topic_tools" type="relay" name="relay_camera_info" args="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info /perception/carDetection/camera_info"/>
-    <node pkg="nodelet" type="nodelet" name="depth_to_pcl" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
-        <remap from="image_rect" to="/perception/carDetection/image_raw"/>
-        <remap from="camera_info" to="/perception/carDetection/camera_info"/>
-        <remap from="points" to="/perception/pcl/points"/>
-    </node>
+
     <node pkg="nodelet" type="nodelet" name="depth_to_pcl_original" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
         <remap from="image_rect" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
         <remap from="camera_info" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info"/>
-        <remap from="points" to="/perception/pcl/points_original"/>
+        <remap from="points" to="/perception/pcl/points"/>
     </node>
+
     <node pkg="nodelet" type="nodelet" name="passthrough" args="load pcl/PassThrough nodelet_manager" output="screen">
         <remap from="~input" to="/perception/pcl/points" />
         <remap from="~output" to="/perception/pcl/points_preprocessed" />
