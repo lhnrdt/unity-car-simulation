@@ -1,17 +1,20 @@
 #include <actionlib/client/simple_action_client.h>
 #include <angles/angles.h>
 #include <control/StartStopAction.h>
+#include <geometry_msgs/PoseStamped.h>  // for PoseStamped
 #include <geometry_msgs/Twist.h>
 #include <nav_msgs/Path.h>
 #include <std_msgs/Bool.h>
 #include <tf/tf.h>
 #include <tf2/LinearMath/Transform.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
-#include "state_machine.h"
-
-// Add member variable for action client and last sent command
-std::unique_ptr<actionlib::SimpleActionClient<control::StartStopAction>> controller_action_client_;
-bool controller_running_ = false;
+#include <algorithm>              // for std::max
+#include <boost/make_shared.hpp>  // for boost::make_shared
+#include <cmath>                  // for std::hypot, std::atan2, std::max
+#include <limits>                 // for std::numeric_limits
+#include <memory>                 // for std::unique_ptr
+#include <string>                 // for std::string
+#include "state_machine/state_machine.h"
 
 StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh) {
 
