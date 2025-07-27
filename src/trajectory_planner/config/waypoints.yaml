@@ -1,9 +1,9 @@
 waypoints:
   "1": [-62.8, -9] # start
-  "2": [-56.0, 45.8] # up left
+  "2": [-57.3, 46.8] # up left
   "3": [46.0, 52.5] # up mid-left
   "4": [122.4, 52.5] # up mid-right
-  "5": [222.5, 45.8] # up right
+  "5": [221.5, 46.8] # up right
   "6": [229.3, 3.4] # down right
   "7": [122.4, 3.4] # down mid-right
   "8": [46.0, 3.4] # down mid-left

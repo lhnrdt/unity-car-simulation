@@ -461,6 +461,8 @@ Visualization Manager:
       Marker Topic: /move_base/TebLocalPlannerROS/teb_markers
       Name: Local Obstacles
       Namespaces:
+        LineObstacles: true
+        PointObstacles: true
         PolyObstacles: true
         RobotFootprintModel: true
         TebContainer: true
@@ -573,7 +575,7 @@ Visualization Manager:
       Visual Enabled: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /vis_img
+      Image Topic: /traffic_light_detector_node/vis_img
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -611,7 +613,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/ThirdPersonFollower
-      Distance: 85.59132385253906
+      Distance: 250.17062377929688
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -619,17 +621,17 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: 12.434520721435547
-        Y: 0.06828451156616211
+        X: 18.310136795043945
+        Y: -94.12018585205078
         Z: 0
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.6253983974456787
+      Pitch: 1.5697963237762451
       Target Frame: OurCar/Center
-      Yaw: 1.470396876335144
+      Yaw: 3.120410442352295
     Saved:
       - Class: rviz/Orbit
         Distance: 24.759632110595703
