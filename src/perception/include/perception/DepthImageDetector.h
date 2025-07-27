@@ -11,6 +11,7 @@
 #include <ros/ros.h>
 #include <sensor_msgs/Image.h>
 #include <vector>
+#include <unordered_set>
 #include "perception/CameraInfoManager.h"
 #include "perception/Config.h"
 
@@ -31,7 +32,7 @@ class DepthImageDetector {
   // Process a single candidate region: expand ROI, classify, compute distance, draw, and message
   bool process_region(cv::Rect region, const cv::Mat& rgb_img, const cv::Mat& depth_img, cv::Mat& annotated_img,
                       communication::TrafficLight& out_msg);
-  void find_regions(cv::Mat depth_normalized, cv::Mat depth_meters_cropped, std::vector<cv::Rect>& regions) const;
+  void find_regions(cv::Mat depth_normalized, cv::Mat depth_meters_cropped, std::vector<cv::Rect>& regions, int x_offset) const;
 
   communication::TrafficLight build_traffic_light_msg(const cv::Rect& roiRect, const TrafficLightState& state,
                                                       const cv::Mat& depth_img) const;
@@ -46,7 +47,7 @@ class DepthImageDetector {
                                     cv::Mat& depth_normalized) const;
 
   std::vector<std::vector<cv::Point>> group_corners_into_candidates(const std::vector<cv::Point>& corners,
-                                                                    int image_height) const;
+                                                                    const cv::Mat& corner_mask) const;
 
   Config cfg_;
   ros::NodeHandle nh_;

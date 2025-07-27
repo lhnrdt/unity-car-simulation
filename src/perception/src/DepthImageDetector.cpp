@@ -2,6 +2,7 @@
 #include <iomanip>
 #include <opencv2/opencv.hpp>
 #include <sstream>
+#include <unordered_set>
 
 namespace perception {
 
@@ -53,18 +54,17 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
   cv::Mat depth_meters_cropped;
 
   if (!crop_and_process_depth_image(depth_img, depth_meters_cropped, depth_normalized)) {
-    ROS_WARN("Failed to process depth image.");
     return;  // Skip processing if depth image is invalid
   }
 
   // create a centered image from left and right images
   cv::Mat center_img = create_center_image(left_img, right_img, depth_img, cam_info_.left_matrix());
-  cv::Mat annotated_image = left_img.clone();  // For visualization
+  cv::Mat annotated_image = center_img.clone();  // For visualization
 
   // Find regions of interest in the depth image
-  find_regions(depth_normalized, depth_meters_cropped, traffic_light_regions);
+  int x_offset = (depth_img.cols - depth_meters_cropped.cols) >> 1;
+  find_regions(depth_normalized, depth_meters_cropped, traffic_light_regions, x_offset);
 
-  ROS_WARN_STREAM("Detected " << traffic_light_regions.size() << " traffic light regions.");
 
   // Sort regions by area in descending order to prioritize larger regions
   std::sort(traffic_light_regions.begin(), traffic_light_regions.end(),
@@ -93,13 +93,11 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
                                         cv::Mat& annotated_img, communication::TrafficLight& out_msg) {
   // Ensure the region is within bounds
   if (region.empty()) {
-    ROS_WARN("Empty region detected, skipping processing.");
     return false;
   }
 
   // // expand and clamp ROI via helper
   if (!expand_roi(region, rgb_img.size())) {
-    ROS_WARN("Failed to expand ROI, skipping processing.");
     return false;  // Skip processing if ROI expansion fails
   }
 
@@ -109,10 +107,9 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
   TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
 
   // Discard low-confidence classifications based on config TODO: reactive
-  // if (current_state.confidence < cfg_.min_confidence) {
-  //   ROS_WARN("Low confidence classification (%f), skipping region.", current_state.confidence);
-  //   return false;  // Skip processing if confidence is below threshold
-  // }
+  if (current_state.confidence < cfg_.min_confidence) {
+    return false;  // Skip processing if confidence is below threshold
+  }
 
   // calculate distance
   current_state.distance = ImageClassifier::compute_distance(region, depth_img, cfg_);
@@ -189,33 +186,29 @@ void DepthImageDetector::draw_region(const cv::Rect& roiRect, cv::Mat& annotated
 }
 
 void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_meters_cropped,
-                                      std::vector<cv::Rect>& regions) const {
+                                      std::vector<cv::Rect>& regions, int x_offset) const {
 
-  float min_corner_quality = 0.0001f;
   cv::Mat corners;
   cv::cornerHarris(depth_normalized, corners, 3, 3, 0.04);
   double max_corners;
   cv::minMaxLoc(corners, nullptr, &max_corners);
 
   cv::Mat valid_depth_mask = (depth_meters_cropped > cfg_.min_distance) & (depth_meters_cropped < cfg_.max_distance);
-  cv::Mat corner_mask = (corners > min_corner_quality * max_corners) & valid_depth_mask;
+  cv::Mat corner_mask = (corners > cfg_.min_corner_quality * max_corners) & valid_depth_mask;
 
   std::vector<cv::Point> corner_coords;
-  for (int y = 0; y < corner_mask.rows; ++y)
-    for (int x = 0; x < corner_mask.cols; ++x)
+  for (int x = 0; x < corner_mask.cols; ++x)
+    for (int y = 0; y < corner_mask.rows; ++y)
       if (corner_mask.at<uchar>(y, x))
         corner_coords.emplace_back(x, y);
   if (corner_coords.empty()) {
-    ROS_WARN("No valid corner points found in the depth image.");
     return;  // No corners found, exit early
   }
 
-  auto candidates = group_corners_into_candidates(corner_coords, depth_normalized.rows);
+  auto candidates = group_corners_into_candidates(corner_coords, corner_mask);
 
-  ROS_WARN_STREAM("Found " << candidates.size() << " candidate regions in the depth image.");
   std::vector<std::map<std::string, cv::Point>> valid_candidates;
 
-  ROS_WARN_STREAM("Filtering candidates based on depth and size thresholds.");
   for (const auto& candidate : candidates) {
 
     std::vector<int> ys, xs;
@@ -223,66 +216,70 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
       ys.push_back(pt.y);
       xs.push_back(pt.x);
     }
-    int min_y = *std::min_element(ys.begin(), ys.end());
-    int max_y = *std::max_element(ys.begin(), ys.end());
-    int min_x = *std::min_element(xs.begin(), xs.end());
-    int max_x = *std::max_element(xs.begin(), xs.end());
+    int min_y = candidate[0].y;
+    int max_y = candidate[2].y + 1;
+    int min_x = candidate[2].x;
+    int max_x = candidate[3].x + 1;
     int center_y = (min_y + max_y) / 2;
     int center_x = (min_x + max_x) / 2;
     float center_depth = depth_meters_cropped.at<float>(center_y, center_x);
     if (center_depth <= 0)
       continue;
-    int bbox_min_y = min_y + 1, bbox_max_y = max_y, bbox_min_x = min_x + 1, bbox_max_x = max_x;
-    if (bbox_min_y < bbox_max_y && bbox_min_x < bbox_max_x && bbox_max_y <= depth_meters_cropped.rows &&
-        bbox_max_x <= depth_meters_cropped.cols) {
-      cv::Mat bbox_region = depth_meters_cropped(cv::Range(bbox_min_y, bbox_max_y), cv::Range(bbox_min_x, bbox_max_x));
+
+    if (max_y <= depth_meters_cropped.rows && max_x <= depth_meters_cropped.cols) {
+      cv::Mat bbox_region = depth_meters_cropped(cv::Range(min_y, max_y), cv::Range(min_x, max_x));
       cv::Mat diff;
       cv::absdiff(bbox_region, center_depth, diff);
-      int num_deviating_pixels = cv::countNonZero(diff > 0.35f);
+      int num_deviating_pixels = cv::countNonZero(diff > cfg_.max_depth_deviation);
       int total_pixels = bbox_region.rows * bbox_region.cols;
-      if (total_pixels > 0 && num_deviating_pixels > 0.1 * total_pixels)
+      if (total_pixels > 0 && num_deviating_pixels > cfg_.depth_deviation_tol * total_pixels)
         continue;
     }
+
     int height_pixels = max_y - min_y, width_pixels = max_x - min_x;
+    
     float fy = cam_info_.left_matrix()(1, 1), fx = cam_info_.left_matrix()(0, 0);
     float height_meters = (height_pixels * center_depth) / fy;
     float width_meters = (width_pixels * center_depth) / fx;
     if (cfg_.min_traffic_light_height <= height_meters && height_meters <= cfg_.max_traffic_light_height &&
         cfg_.min_traffic_light_width <= width_meters && width_meters <= cfg_.max_traffic_light_width) {
       std::map<std::string, cv::Point> cand;
-      int left_percent =
-          int(depth_normalized.cols * cfg_.depth_crop_side_ratio);  // TODO: depth_normalized is already cropped (wrong)
-      cand["min"] = cv::Point(left_percent + min_x, min_y);
-      cand["max"] = cv::Point(left_percent + max_x, max_y);
-      cand["center"] = cv::Point(left_percent + center_x, center_y);
+      cand["min"] = cv::Point(min_x + x_offset, min_y);
+      cand["max"] = cv::Point(max_x + x_offset, max_y);
+      cand["center"] = cv::Point(center_x + x_offset, center_y);
       valid_candidates.push_back(cand);
     }
   }
 
-  ROS_WARN_STREAM("Found " << valid_candidates.size() << " valid candidates after filtering.");
   std::vector<std::map<std::string, cv::Point>> approved_candidates;
 
-  ROS_WARN_STREAM("Removing near-duplicates and similar candidates.");
+  std::unordered_set<int> rejected_candidates;
   for (size_t i = 0; i < valid_candidates.size(); ++i) {
-    bool skip = false;
     auto& cand = valid_candidates[i];
-    int min_x = cand["min"].x, min_y = cand["min"].y, max_x = cand["max"].x, max_y = cand["max"].y;
-    cv::Point center = cand["center"];
-    for (size_t j = i + 1; j < valid_candidates.size(); ++j) {
-      auto& riv = valid_candidates[j];
-      int min_x_riv = riv["min"].x, min_y_riv = riv["min"].y, max_x_riv = riv["max"].x, max_y_riv = riv["max"].y;
-      cv::Point center_riv = riv["center"];
-      if (min_x_riv == min_x && max_x_riv == max_x && max_y_riv == max_y) {
-        skip = true;
-        break;
+    if (rejected_candidates.count(i)) continue;
+    for (size_t r = 0; r < valid_candidates.size() - i - 1; ++r) {
+      size_t rival_idx = r + i + 1;
+      auto& rival_cand = valid_candidates[rival_idx];
+      if (rejected_candidates.count(rival_idx)) continue;
+      if (rival_cand.at("min").x == cand.at("min").x && rival_cand.at("max").x == cand.at("max").x && rival_cand.at("max").y == cand.at("max").y) {
+        rejected_candidates.insert(rival_idx);
+        continue;
       }
-      if (std::abs(center.x - center_riv.x) < 3 && std::abs(center.y - center_riv.y) < 3) {
-        skip = true;
-        break;
+      if (std::max(std::abs(cand.at("center").x - rival_cand.at("center").x), std::abs(cand.at("center").y - rival_cand.at("center").y)) < 5) {
+        if (cand.at("min").y > rival_cand.at("min").y) {
+          rejected_candidates.insert(rival_idx);
+          continue;
+        } else {
+          rejected_candidates.insert(i);
+          break;
+        }
       }
     }
-    if (!skip)
-      approved_candidates.push_back(cand);
+  }
+  for (size_t i = 0; i < valid_candidates.size(); ++i) {
+    if (rejected_candidates.count(i) == 0) {
+      approved_candidates.push_back(valid_candidates[i]);
+    }
   }
 
   // convert approved candidates to cv::Rect
@@ -290,8 +287,6 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
   for (const auto& cand : approved_candidates) {
     int min_x = cand.at("min").x, min_y = cand.at("min").y;
     int max_x = cand.at("max").x, max_y = cand.at("max").y;
-    if (min_x < 0 || min_y < 0 || max_x >= depth_normalized.cols || max_y >= depth_normalized.rows)
-      continue;  // Skip out-of-bounds candidates
     regions.emplace_back(min_x, min_y, max_x - min_x, max_y - min_y);
   }
 }
@@ -307,12 +302,11 @@ bool DepthImageDetector::crop_and_process_depth_image(const cv::Mat& depth_img, 
   } else {
     depth_img.convertTo(depth_meters, CV_32F);  // Convert to float if needed
   }
-  float top_percent = 0.45f, side_percent = 0.3f;
   // Crop top and side margins from depth map using configured ratios
   int height = depth_img.rows, width = depth_img.cols;
-  int upper_percent = int(height * top_percent);
-  int left_percent = int(width * side_percent);
-  int right_percent = int(width * (1 - side_percent));
+  int upper_percent = int(height * cfg_.top_percent);
+  int left_percent = int(width * cfg_.side_percent);
+  int right_percent = int(width * (1 - cfg_.side_percent));
   depth_meters_cropped = depth_meters(cv::Range(0, upper_percent), cv::Range(left_percent, right_percent));
 
   // Validate cropped depth map against configured distance thresholds
@@ -327,76 +321,53 @@ bool DepthImageDetector::crop_and_process_depth_image(const cv::Mat& depth_img, 
 }
 
 std::vector<std::vector<cv::Point>> DepthImageDetector::group_corners_into_candidates(
-    const std::vector<cv::Point>& corners, int image_height) const {
-  std::vector<cv::Point> corners_filtered;
-  std::vector<cv::Point> points2delete;
-  // Remove near-duplicates
-  for (size_t i = 0; i < corners.size(); ++i) {
-    if (std::find(points2delete.begin(), points2delete.end(), corners[i]) != points2delete.end())
-      continue;
-    for (size_t j = i + 1; j < corners.size(); ++j) {
-      if (std::abs(corners[j].y - corners[i].y) < 2 && std::abs(corners[j].x - corners[i].x) < 2)
-        points2delete.push_back(corners[j]);
-      else if (corners[j].y - corners[i].y > 2)
-        break;
-    }
-  }
-  for (const auto& pt : corners)
-    if (std::find(points2delete.begin(), points2delete.end(), pt) == points2delete.end())
-      corners_filtered.push_back(pt);
-
-  // Parameters
-  int min_height_pix = 10, max_height_pix = 50;
-  int min_width_pix = 4, max_width_pix = 20;
-  float min_aspect_ratio = 2.8, max_aspect_ratio = 4.5;
-  int tol = 4;
-
+    const std::vector<cv::Point>& corners, const cv::Mat& corner_mask) const {
+  
   std::vector<std::vector<cv::Point>> traffic_light_candidates;
-  for (size_t i = 0; i < corners_filtered.size(); ++i) {
-    int y1 = corners_filtered[i].y, x1 = corners_filtered[i].x;
-    if (y1 > image_height - min_height_pix)
-      break;
-    std::vector<std::pair<cv::Point, size_t>> second_corner_candidates, third_corner_candidates;
-    for (size_t j = i + 1; j < corners_filtered.size(); ++j) {
-      int y2 = corners_filtered[j].y, x2 = corners_filtered[j].x;
-      if (y2 - y1 > tol)
-        break;
-      int width = x2 - x1;
-      if (min_width_pix < width && width < max_width_pix)
-        second_corner_candidates.push_back(std::make_pair(corners_filtered[j], j));
+
+  for (size_t i = corners.size() - 1; i >= 0; --i) {
+    cv::Point fourth_corner = corners[i];
+    int y4 = corners[i].y, x4 = corners[i].x;
+    if (y4 < cfg_.min_height_pix) break;
+    std::vector<std::pair<cv::Point, int>> third_corner_candidates, second_corner_candidates;
+
+    for (size_t width = cfg_.min_width_pix; width <= cfg_.max_width_pix; ++width) {
+      int x3 = x4 - width + 1;
+      if (corner_mask.at<uchar>(y4, x3)){
+        cv::Point third_corner(x3, y4);
+        third_corner_candidates.emplace_back(third_corner, width);
+      } else if (corner_mask.at<uchar>(y4 - 1, x3)){
+        cv::Point third_corner(x3, y4);
+        third_corner_candidates.emplace_back(third_corner, width);
+      } else if (corner_mask.at<uchar>(y4 + 1, x3)){
+        cv::Point third_corner(x3, y4);
+        third_corner_candidates.emplace_back(third_corner, width);
+      }
     }
-    if (second_corner_candidates.empty())
-      continue;
-    for (size_t k = second_corner_candidates.back().second + 1; k < corners_filtered.size(); ++k) {
-      int y3 = corners_filtered[k].y, x3 = corners_filtered[k].x;
-      int height = y3 - y1;
-      if (height < min_height_pix || std::abs(x3 - x1) > tol)
-        continue;
-      if (height > max_height_pix)
-        break;
-      third_corner_candidates.push_back(std::make_pair(corners_filtered[k], k));
+    if (third_corner_candidates.empty()) continue;
+              
+    for (size_t j = i; j < corners.size(); --j) {
+      int y2 = corners[j].y, x2 = corners[j].x;
+      int height = y4 - y2 + 1;
+      if (x2 != x4 || height > cfg_.max_height_pix) break;
+      if (height >= cfg_.min_height_pix)
+        second_corner_candidates.emplace_back(corners[j], height);
     }
-    if (third_corner_candidates.empty())
-      continue;
-    for (size_t idx2 = 0; idx2 < second_corner_candidates.size(); ++idx2) {
-      const cv::Point& second_corner = second_corner_candidates[idx2].first;
-      size_t id2 = second_corner_candidates[idx2].second;
-      int y2 = second_corner.y, x2 = second_corner.x;
-      int width = x2 - x1;
-      for (size_t idx3 = 0; idx3 < third_corner_candidates.size(); ++idx3) {
-        const cv::Point& third_corner = third_corner_candidates[idx3].first;
-        size_t id3 = third_corner_candidates[idx3].second;
-        int y3 = third_corner.y, x3 = third_corner.x;
-        int height = y3 - y1;
-        if (height / float(width) > min_aspect_ratio && height / float(width) < max_aspect_ratio) {
-          for (size_t l = id3 + 1; l < corners_filtered.size(); ++l) {
-            int y4 = corners_filtered[l].y, x4 = corners_filtered[l].x;
-            if (std::abs(x4 - (x3 + width)) > 2 * tol || y2 + height - y4 > 2 * tol)
-              continue;
-            if (y4 > y2 + height + 2 * tol)
-              break;
-            traffic_light_candidates.push_back({corners_filtered[i], second_corner, third_corner, corners_filtered[l]});
-          }
+    if (second_corner_candidates.empty()) continue;
+
+    for (size_t idx = 0; idx < third_corner_candidates.size(); ++idx) {
+      const cv::Point& third_corner = third_corner_candidates[idx].first;
+      int width = third_corner_candidates[idx].second;
+      int x3 = third_corner.x;
+      for (size_t jdx = 0; jdx < second_corner_candidates.size(); ++jdx) {
+        const cv::Point& second_corner = second_corner_candidates[jdx].first;
+        int height = second_corner_candidates[jdx].second;
+        int y2 = second_corner.y;
+        float aspect_ratio = height / float(width);
+        if (aspect_ratio >= cfg_.min_aspect_ratio && aspect_ratio <= cfg_.max_aspect_ratio) {
+          cv::Point first_corner(x3, y2);
+          bool first_corner_exists = (std::find(corners.begin(), corners.begin() + i + 1, first_corner) != corners.begin() + i + 1);
+          if (first_corner_exists) traffic_light_candidates.push_back({first_corner, second_corner, third_corner, fourth_corner});
         }
       }
     }

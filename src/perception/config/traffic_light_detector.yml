@@ -12,12 +12,25 @@ detection_confidence: 0.35 # min classifier confidence to accept
 depth_crop_top_ratio: 0.45 # fraction of depth image height to keep (top)
 depth_crop_side_ratio: 0.3 # fraction of depth image width to crop from each side
 stereo_baseline: 400.0 # baseline for stereo remapping (mm)
+top_percent: 0.45 # relative height of window where traffic lights are searched
+side_percent: 0.3 # relative width that is discarded for traffic light search (left & right)
+min_corner_quality: 0.00005 # sensitivity of the Harrison corner detection
+max_depth_deviation: 0.35 # max allowed depth deviation of each traffic light pixel wrt to the center (m)
+depth_deviation_tol: 0.1 # Fraction of pixels allowed to exceed the max depth deviation threshold
 
 # Traffic light size thresholds (meters)
-min_traffic_light_height: 1.5 # minimum traffic light height
-max_traffic_light_height: 2.0 # maximum traffic light height
-min_traffic_light_width: 0.35 # minimum traffic light width
-max_traffic_light_width: 0.65 # maximum traffic light width
+min_traffic_light_height: 1.5 # minimum traffic light height (m)
+max_traffic_light_height: 2.0 # maximum traffic light height (m)
+min_traffic_light_width: 0.35 # minimum traffic light width (m)
+max_traffic_light_width: 0.65 # maximum traffic light width (m)
+
+# Traffic light size thresholds (pixels)
+min_height_pix: 10 # minimum traffic light height (pix)
+max_height_pix: 50 # maximum traffic light height (pix)
+min_width_pix: 4 # minimum traffic light width (pix)
+max_width_pix: 20 # maximum traffic light width (pix)
+min_aspect_ratio: 2.8 # minimum traffic light aspect ratio (height/width)
+max_aspect_ratio: 4.5 # maximum traffic light aspect ratio (height/width)
 
 # Topic names (optional overrides)
 semantic_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/SemanticCamera/image_raw"
