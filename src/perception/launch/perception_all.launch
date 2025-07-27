@@ -1,18 +1,7 @@
 <launch>
   <!-- Nodelet manager -->
-  <!-- Nodelet manager -->
   <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
-
-  <node pkg="topic_tools" type="relay" name="relay_camera_info" args="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info /perception/carDetection/camera_info"/>
-
-
   <!-- Depth image to PointCloud2 -->
-  <node pkg="nodelet" type="nodelet" name="depth_to_pcl" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
-    <remap from="image_rect" to="/perception/carDetection/depth_masked"/>
-    <remap from="camera_info" to="/perception/carDetection/camera_info"/>
-    <!--/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info-->
-    <remap from="points" to="/perception/pcl/points"/>
-  </node>
 
   <node pkg="nodelet" type="nodelet" name="depth_to_pcl_original" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
     <remap from="image_rect" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
@@ -34,23 +23,6 @@
     </rosparam>
   </node>
 
-
-  <node pkg="perception" type="tf_publisher_node" name="tf_publisher_node" output="screen"/>
-
-
-
-
-
-
-  <!-- Normal traffic light detector -->
-  <!--
-  <node pkg="perception" type="traffic_light_detector" name="traffic_light_detector" output="screen">
-    <param name="use_semantic_camera" value="true"/>
-    <param name="pixel_threshold" value="10"/>
-    <param name="area_change_threshold" value="0.5"/>
-  </node>
-  -->
-
   <!-- Unified traffic light detector node -->
   <node pkg="perception" type="unified_traffic_light_detector" name="unified_traffic_light_detector" output="screen">
     <param name="using_segmentation_image" value="false"/>
@@ -58,22 +30,13 @@
     <param name="area_change_threshold" value="0.5"/>
   </node>
 
-  <!-- Traffic light detector (debugging version) - commented out -->
-  <!--
- <node pkg="perception" type="traffic_light_detector_debug" name="traffic_light_detector_debug" output="screen">
-    <param name="use_semantic_camera" value="true"/>
-    <param name="debug_mode" value="true"/>
-    <param name="pixel_threshold" value="10"/>
-</node>
- -->
+  <!-- Robot State Publisher (publishes TF from URDF) -->
+    <param name="robot_description" command="$(find xacro)/xacro '$(find car_description)/car.urdf.xacro'" />
+    <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher" output="screen"/>
 
   <!-- Car detection node -->
 
-  <node pkg="perception" type="car_detection" name="car_detection" output="screen">
-    <param name="use_semantic_camera" value="true"/>
-    <param name="pixel_threshold" value="10"/>
-    <param name="area_change_threshold" value="0.5"/>
-  </node>
+  <node pkg="perception" type="car_detection" name="car_detection" output="screen"></node>
 
   <!-- Octomap server node -->
 
@@ -86,11 +49,5 @@
     <param name="base_scan_topic" value="/slice_scan" />  <!-- Use laser scan instead of point cloud -->
     <remap from="cloud_in" to="/perception/pcl/points_preprocessed" />
   </node>
-
-  <!--
-  <node pkg="perception" type="depth_traffic_light_node" name="depth_traffic_light_node" output="screen"/>
-  -->
-
-  <node pkg="perception" type="extend_map" name="extend_map" output="screen"/>
 
 </launch>
