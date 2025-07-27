@@ -2,7 +2,7 @@
 throttle_rate: 10.0 # processing throttle rate (Hz)
 use_semantic: true # whether to use semantic segmentation camera
 pixel_threshold: 10 # min semantic pixels before region finding
-min_confidence: 0.35 # min probability for semantic segmentation
+min_confidence: 0.20 # min probability for semantic segmentation
 area_change_threshold: 0.5 # % area change to trigger detection
 min_distance: 1.5 # min valid detection distance (m)
 max_distance: 150.0 # max valid detection distance (m)
@@ -41,3 +41,4 @@ camera_info_depth_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camer
 camera_info_left_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraLeft/camera_info"
 camera_info_right_topic: "/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraRight/camera_info"
 traffic_lights_topic: "/perception/traffic_lights"
+visualization_topic: "/perception/visualization" # topic for visualization output
