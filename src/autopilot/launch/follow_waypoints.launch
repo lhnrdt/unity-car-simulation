@@ -44,11 +44,14 @@
     <node pkg="perception" type="traffic_light_detector_node" name="traffic_light_detector_node" output="screen">
         <rosparam command="load" file="$(find perception)/config/traffic_light_detector.yml" />
     </node>
-     <node pkg="perception" type="car_detection" name="car_detection" output="screen"></node>
+    <node pkg="perception" type="car_detection" name="car_detection" output="screen"></node>
 
 
 
     <!-- Mapping -->
+    <node name="map_publisher_node" pkg="trajectory_planner" type="map_publisher_node" output="screen">
+        <rosparam file="$(find trajectory_planner)/config/map_publisher.yaml" command="load" />
+    </node>
     <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
         <rosparam command="load" file="$(find perception)/config/octomap_server.yml" />
         <remap from="cloud_in" to="/perception/pcl/points_throttled" />
@@ -65,7 +68,7 @@
         <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>
         <remap from="scan" to="/slice_scan"/>
     </node>
-    <node pkg="move_base" type="move_base" name="move_base" output="log">
+    <node pkg="move_base" type="move_base" name="move_base" output="screen">
         <rosparam file="$(find trajectory_planner)/config/global_planner.yaml" command="load"/>
         <rosparam file="$(find trajectory_planner)/config/teb_local_planner.yaml" command="load" />
         <rosparam file="$(find trajectory_planner)/config/move_base.yaml" command="load"/>

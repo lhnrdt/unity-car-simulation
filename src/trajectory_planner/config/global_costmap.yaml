@@ -1,8 +1,8 @@
 global_costmap:
   global_frame: world
   robot_base_frame: OurCar/INS
-  update_frequency: 20.0
-  publish_frequency: 20.0
+  update_frequency: 10.0
+  publish_frequency: 10.0
 
   footprint_padding: 0.0
   robot_radius: .1
@@ -12,11 +12,7 @@ global_costmap:
     - { name: inflation_layer, type: "costmap_2d::InflationLayer" }
 
   static_layer:
-    map_topic: /projected_map
-    subscribe_to_updates: true # receive online map updates
-    track_unknown_space: false
-    transform_tolerance: 0.1 # seconds
-    # use_maximum: false
+    map_topic: /fixed_map
 
   inflation_layer:
     cost_scaling_factor: 1.0
