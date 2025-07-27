@@ -24,19 +24,19 @@ struct Config {
   float max_traffic_light_width;
 
   // Traffic light size thresholds (pixels)
-  int min_height_pix; // minimum traffic light height (pix)
-  int max_height_pix; // maximum traffic light height (pix)
-  int min_width_pix; // minimum traffic light width (pix)
-  int max_width_pix; // maximum traffic light width (pix)
-  float min_aspect_ratio; // minimum traffic light aspect ratio (height/width)
-  float max_aspect_ratio; // maximum traffic light aspect ratio (height/width)
+  int min_height_pix;      // minimum traffic light height (pix)
+  int max_height_pix;      // maximum traffic light height (pix)
+  int min_width_pix;       // minimum traffic light width (pix)
+  int max_width_pix;       // maximum traffic light width (pix)
+  float min_aspect_ratio;  // minimum traffic light aspect ratio (height/width)
+  float max_aspect_ratio;  // maximum traffic light aspect ratio (height/width)
 
   // Traffic light search parameters
-  float top_percent; // relative height of window where traffic lights are searched
-  float side_percent; // relative width that is discarded for traffic light search (left & right)
-  float min_corner_quality; // sensitivity of the Harrison corner detection
-  float max_depth_deviation; // max allowed depth deviation of each traffic light pixel wrt to the center (m)
-  float depth_deviation_tol; // Fraction of pixels allowed to exceed the max depth deviation threshold
+  float top_percent;          // relative height of window where traffic lights are searched
+  float side_percent;         // relative width that is discarded for traffic light search (left & right)
+  float min_corner_quality;   // sensitivity of the Harrison corner detection
+  float max_depth_deviation;  // max allowed depth deviation of each traffic light pixel wrt to the center (m)
+  float depth_deviation_tol;  // Fraction of pixels allowed to exceed the max depth deviation threshold
 
   // ROI expansion fractions
   float roi_width_expand;
@@ -51,6 +51,8 @@ struct Config {
   std::string camera_info_left_topic;
   std::string camera_info_right_topic;
   std::string traffic_lights_topic;
+  std::string visualization_topic;
+
   // Depth image crop ratios for focused processing
   float depth_crop_top_ratio;
   float depth_crop_side_ratio;
@@ -58,6 +60,11 @@ struct Config {
   float stereo_baseline;
   // Processing throttle rate in Hz (optional)
   float throttle_rate;
+
+  // Classifier sensitivity parameters
+  float sensitivity_factor;        // factor to adjust classifier sensitivity
+  float epsilon;                   // small value to avoid division by zero
+  float yellow_confidence_factor;  // factor to adjust yellow confidence
 
   // Load ALL params from the ~ namespace
   static Config fromRos(const ros::NodeHandle& nh) {
@@ -75,12 +82,12 @@ struct Config {
     nh.param("max_traffic_light_height", c.max_traffic_light_height, 2.0f);
     nh.param("min_traffic_light_width", c.min_traffic_light_width, 0.35f);
     nh.param("max_traffic_light_width", c.max_traffic_light_width, 0.65f);
-    nh.param("min_height_pix", c.min_height_pix, 10); // minimum traffic light height (pix)
-    nh.param("max_height_pix", c.max_height_pix, 50); // maximum traffic light height (pix)
-    nh.param("min_width_pix", c.min_width_pix, 4); // minimum traffic light width (pix)
-    nh.param("max_width_pix", c.max_width_pix, 20); // maximum traffic light width (pix)
-    nh.param("min_aspect_ratio", c.min_aspect_ratio, 2.8f); // minimum traffic light aspect ratio (height/width)
-    nh.param("max_aspect_ratio", c.max_aspect_ratio, 4.5f); // maximum traffic light aspect ratio (height/width)
+    nh.param("min_height_pix", c.min_height_pix, 10);        // minimum traffic light height (pix)
+    nh.param("max_height_pix", c.max_height_pix, 50);        // maximum traffic light height (pix)
+    nh.param("min_width_pix", c.min_width_pix, 4);           // minimum traffic light width (pix)
+    nh.param("max_width_pix", c.max_width_pix, 20);          // maximum traffic light width (pix)
+    nh.param("min_aspect_ratio", c.min_aspect_ratio, 2.8f);  // minimum traffic light aspect ratio (height/width)
+    nh.param("max_aspect_ratio", c.max_aspect_ratio, 4.5f);  // maximum traffic light aspect ratio (height/width)
     nh.param("semantic_topic", c.semantic_topic,
              std::string("/Unity_ROS_message_Rx/OurCar/Sensors/SemanticCamera/image_raw"));
     nh.param("depth_topic", c.depth_topic, std::string("/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"));
@@ -94,16 +101,24 @@ struct Config {
              std::string("/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraLeft/camera_info"));
     nh.param("camera_info_right_topic", c.camera_info_right_topic,
              std::string("/Unity_ROS_message_Rx/OurCar/Sensors/RGBCameraRight/camera_info"));
+    nh.param("visualization_topic", c.visualization_topic, std::string("/perception/visualization"));
     nh.param("traffic_lights_topic", c.traffic_lights_topic, std::string("/perception/traffic_lights"));
     nh.param("throttle_rate", c.throttle_rate, 10.0f);
     nh.param("depth_crop_top_ratio", c.depth_crop_top_ratio, 0.45f);
     nh.param("depth_crop_side_ratio", c.depth_crop_side_ratio, 0.3f);
     nh.param("stereo_baseline", c.stereo_baseline, 400.0f);
-    nh.param("top_percent", c.top_percent, 0.45f); // relative height of window where traffic lights are searched
-    nh.param("side_percent", c.side_percent, 0.3f); // relative width that is discarded for traffic light search (left & right)
-    nh.param("min_corner_quality", c.min_corner_quality, 0.00005f); // sensitivity of the Harrison corner detection
-    nh.param("max_depth_deviation", c.max_depth_deviation, 0.35f); // max allowed depth deviation of each traffic light pixel wrt to the center (m)
-    nh.param("depth_deviation_tol", c.depth_deviation_tol, 0.1f); // Fraction of pixels allowed to exceed the max depth deviation threshold
+    nh.param("top_percent", c.top_percent, 0.45f);  // relative height of window where traffic lights are searched
+    nh.param("side_percent", c.side_percent,
+             0.3f);  // relative width that is discarded for traffic light search (left & right)
+    nh.param("min_corner_quality", c.min_corner_quality, 0.00005f);  // sensitivity of the Harrison corner detection
+    nh.param("max_depth_deviation", c.max_depth_deviation,
+             0.35f);  // max allowed depth deviation of each traffic light pixel wrt to the center (m)
+    nh.param("depth_deviation_tol", c.depth_deviation_tol,
+             0.1f);  // Fraction of pixels allowed to exceed the max depth deviation threshold
+    // Classifier sensitivity parameters
+    nh.param("sensitivity_factor", c.sensitivity_factor, 10.0f);
+    nh.param("epsilon", c.epsilon, 1e-6f);
+    nh.param("yellow_confidence_factor", c.yellow_confidence_factor, 0.99f);
     return c;
   }
 };

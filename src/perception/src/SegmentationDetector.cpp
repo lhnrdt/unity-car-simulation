@@ -21,7 +21,7 @@ SegmentationDetector::SegmentationDetector(const Config& cfg, const ros::NodeHan
   sync_->registerCallback(boost::bind(&SegmentationDetector::all_images_received_callback, this, _1, _2, _3));
   // Publisher for detected lights and visualization
   lights_pub_ = nh_.advertise<communication::TrafficLights>(cfg.traffic_lights_topic, 1);
-  vis_pub_ = it_.advertise("vis_img", 1);
+  vis_pub_ = it_.advertise(cfg_.visualization_topic, 1);
   // Throttle processing rate from configuration
   throttle_interval_ = ros::Duration(1.0 / cfg_.throttle_rate);
   last_process_time_ = ros::Time(0);
@@ -100,14 +100,11 @@ bool SegmentationDetector::process_region(const cv::Rect& region, const cv::Mat&
   // Extract the region of interest from the RGB image
   cv::Mat roi = rgb_img(roiRect);
   // Classify the traffic light state using the image classifier
-  TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
+  TrafficLightState current_state = ImageClassifier::classify_image(roiRect, depth_img, roi, cfg_);
 
-  // Discard low-confidence classifications based on config
-  if (current_state.confidence < cfg_.min_confidence)
-    return false;
-
-  // calculate distance
-  current_state.distance = ImageClassifier::compute_distance(roiRect, depth_img, cfg_);
+  if (current_state.confidence < cfg_.min_confidence) {
+    return false;  // Skip processing if confidence is below threshold
+  }
 
   // Draw the rectangle on the annotated image
   draw_region(roiRect, annotated_img, current_state);

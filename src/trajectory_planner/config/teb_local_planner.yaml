@@ -35,7 +35,7 @@ TebLocalPlannerROS:
   free_goal_vel: true
 
   # Obstacles
-  min_obstacle_dist: 1.6
+  min_obstacle_dist: 1.9
   footprint_model:
     type: "line"
     line_start: [-1.2, 0.0]

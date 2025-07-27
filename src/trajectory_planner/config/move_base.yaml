@@ -3,7 +3,7 @@ base_global_planner: global_planner/GlobalPlanner
 base_local_planner: teb_local_planner/TebLocalPlannerROS
 
 # Controller
-controller_frequency: 6 # Hz, set to your desired frequency
+controller_frequency: 12 # Hz, set to your desired frequency
 
 planner_frequency: 1.0 # Hz, set to your desired frequency
 

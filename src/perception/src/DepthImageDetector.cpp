@@ -5,7 +5,6 @@
 #include <unordered_set>
 
 namespace perception {
-
 namespace traffic_light {
 
 DepthImageDetector::DepthImageDetector(const Config& cfg, const ros::NodeHandle& nh,
@@ -21,7 +20,7 @@ DepthImageDetector::DepthImageDetector(const Config& cfg, const ros::NodeHandle&
   sync_->registerCallback(boost::bind(&DepthImageDetector::all_images_received_callback, this, _1, _2, _3));
 
   lights_pub_ = nh_.advertise<communication::TrafficLights>(cfg.traffic_lights_topic, 1);
-  vis_pub_ = it_.advertise("vis_img", 1);
+  vis_pub_ = it_.advertise(cfg_.visualization_topic, 1);
 
   throttle_interval_ = ros::Duration(1.0 / cfg_.throttle_rate);
   last_process_time_ = ros::Time(0);
@@ -65,7 +64,6 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
   int x_offset = (depth_img.cols - depth_meters_cropped.cols) >> 1;
   find_regions(depth_normalized, depth_meters_cropped, traffic_light_regions, x_offset);
 
-
   // Sort regions by area in descending order to prioritize larger regions
   std::sort(traffic_light_regions.begin(), traffic_light_regions.end(),
             [](const cv::Rect& a, const cv::Rect& b) { return a.area() > b.area(); });
@@ -78,15 +76,17 @@ void DepthImageDetector::process(cv::Mat& depth_img, cv::Mat& left_img, cv::Mat&
     }
   }
 
-  lights_pub_.publish(traffic_light_msgs);
+  if (!traffic_light_msgs.lights.empty()) {
+    lights_pub_.publish(traffic_light_msgs);
 
-  // Publish the annotated image for visualization
-  cv_bridge::CvImage vis_msg;
-  vis_msg.header.stamp = ros::Time::now();
-  vis_msg.header.frame_id = "camera_frame";  // Adjust as needed
-  vis_msg.encoding = sensor_msgs::image_encodings::BGR8;
-  vis_msg.image = annotated_image;
-  vis_pub_.publish(vis_msg.toImageMsg());
+    // Publish the annotated image for visualization
+    cv_bridge::CvImage vis_msg;
+    vis_msg.header.stamp = ros::Time::now();
+    vis_msg.header.frame_id = "camera_frame";  // Adjust as needed
+    vis_msg.encoding = sensor_msgs::image_encodings::BGR8;
+    vis_msg.image = annotated_image;
+    vis_pub_.publish(vis_msg.toImageMsg());
+  }
 }
 
 bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img, const cv::Mat& depth_img,
@@ -104,15 +104,12 @@ bool DepthImageDetector::process_region(cv::Rect region, const cv::Mat& rgb_img,
   // Extract the region of interest from the RGB image
   cv::Mat roi = annotated_img(region);
   // Classify the traffic light state using the image classifier
-  TrafficLightState current_state = ImageClassifier::classify_image(roi, cfg_);
+  TrafficLightState current_state = ImageClassifier::classify_image(region, depth_img, roi, cfg_);
 
-  // Discard low-confidence classifications based on config TODO: reactive
+  // Discard
   if (current_state.confidence < cfg_.min_confidence) {
     return false;  // Skip processing if confidence is below threshold
   }
-
-  // calculate distance
-  current_state.distance = ImageClassifier::compute_distance(region, depth_img, cfg_);
 
   // Draw the rectangle on the annotated image
   draw_region(region, annotated_img, current_state);
@@ -237,7 +234,7 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
     }
 
     int height_pixels = max_y - min_y, width_pixels = max_x - min_x;
-    
+
     float fy = cam_info_.left_matrix()(1, 1), fx = cam_info_.left_matrix()(0, 0);
     float height_meters = (height_pixels * center_depth) / fy;
     float width_meters = (width_pixels * center_depth) / fx;
@@ -256,16 +253,20 @@ void DepthImageDetector::find_regions(cv::Mat depth_normalized, cv::Mat depth_me
   std::unordered_set<int> rejected_candidates;
   for (size_t i = 0; i < valid_candidates.size(); ++i) {
     auto& cand = valid_candidates[i];
-    if (rejected_candidates.count(i)) continue;
+    if (rejected_candidates.count(i))
+      continue;
     for (size_t r = 0; r < valid_candidates.size() - i - 1; ++r) {
       size_t rival_idx = r + i + 1;
       auto& rival_cand = valid_candidates[rival_idx];
-      if (rejected_candidates.count(rival_idx)) continue;
-      if (rival_cand.at("min").x == cand.at("min").x && rival_cand.at("max").x == cand.at("max").x && rival_cand.at("max").y == cand.at("max").y) {
+      if (rejected_candidates.count(rival_idx))
+        continue;
+      if (rival_cand.at("min").x == cand.at("min").x && rival_cand.at("max").x == cand.at("max").x &&
+          rival_cand.at("max").y == cand.at("max").y) {
         rejected_candidates.insert(rival_idx);
         continue;
       }
-      if (std::max(std::abs(cand.at("center").x - rival_cand.at("center").x), std::abs(cand.at("center").y - rival_cand.at("center").y)) < 5) {
+      if (std::max(std::abs(cand.at("center").x - rival_cand.at("center").x),
+                   std::abs(cand.at("center").y - rival_cand.at("center").y)) < 5) {
         if (cand.at("min").y > rival_cand.at("min").y) {
           rejected_candidates.insert(rival_idx);
           continue;
@@ -322,38 +323,42 @@ bool DepthImageDetector::crop_and_process_depth_image(const cv::Mat& depth_img, 
 
 std::vector<std::vector<cv::Point>> DepthImageDetector::group_corners_into_candidates(
     const std::vector<cv::Point>& corners, const cv::Mat& corner_mask) const {
-  
+
   std::vector<std::vector<cv::Point>> traffic_light_candidates;
 
   for (size_t i = corners.size() - 1; i >= 0; --i) {
     cv::Point fourth_corner = corners[i];
     int y4 = corners[i].y, x4 = corners[i].x;
-    if (y4 < cfg_.min_height_pix) break;
+    if (y4 < cfg_.min_height_pix)
+      break;
     std::vector<std::pair<cv::Point, int>> third_corner_candidates, second_corner_candidates;
 
     for (size_t width = cfg_.min_width_pix; width <= cfg_.max_width_pix; ++width) {
       int x3 = x4 - width + 1;
-      if (corner_mask.at<uchar>(y4, x3)){
+      if (corner_mask.at<uchar>(y4, x3)) {
         cv::Point third_corner(x3, y4);
         third_corner_candidates.emplace_back(third_corner, width);
-      } else if (corner_mask.at<uchar>(y4 - 1, x3)){
+      } else if (corner_mask.at<uchar>(y4 - 1, x3)) {
         cv::Point third_corner(x3, y4);
         third_corner_candidates.emplace_back(third_corner, width);
-      } else if (corner_mask.at<uchar>(y4 + 1, x3)){
+      } else if (corner_mask.at<uchar>(y4 + 1, x3)) {
         cv::Point third_corner(x3, y4);
         third_corner_candidates.emplace_back(third_corner, width);
       }
     }
-    if (third_corner_candidates.empty()) continue;
-              
+    if (third_corner_candidates.empty())
+      continue;
+
     for (size_t j = i; j < corners.size(); --j) {
       int y2 = corners[j].y, x2 = corners[j].x;
       int height = y4 - y2 + 1;
-      if (x2 != x4 || height > cfg_.max_height_pix) break;
+      if (x2 != x4 || height > cfg_.max_height_pix)
+        break;
       if (height >= cfg_.min_height_pix)
         second_corner_candidates.emplace_back(corners[j], height);
     }
-    if (second_corner_candidates.empty()) continue;
+    if (second_corner_candidates.empty())
+      continue;
 
     for (size_t idx = 0; idx < third_corner_candidates.size(); ++idx) {
       const cv::Point& third_corner = third_corner_candidates[idx].first;
@@ -366,8 +371,10 @@ std::vector<std::vector<cv::Point>> DepthImageDetector::group_corners_into_candi
         float aspect_ratio = height / float(width);
         if (aspect_ratio >= cfg_.min_aspect_ratio && aspect_ratio <= cfg_.max_aspect_ratio) {
           cv::Point first_corner(x3, y2);
-          bool first_corner_exists = (std::find(corners.begin(), corners.begin() + i + 1, first_corner) != corners.begin() + i + 1);
-          if (first_corner_exists) traffic_light_candidates.push_back({first_corner, second_corner, third_corner, fourth_corner});
+          bool first_corner_exists =
+              (std::find(corners.begin(), corners.begin() + i + 1, first_corner) != corners.begin() + i + 1);
+          if (first_corner_exists)
+            traffic_light_candidates.push_back({first_corner, second_corner, third_corner, fourth_corner});
         }
       }
     }

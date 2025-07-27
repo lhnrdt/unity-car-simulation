@@ -76,7 +76,7 @@ The state machine can be configured with the following parameters:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `obstacle_detection_threshold` | 5.0 m | Distance threshold for obstacle detection |
-| `traffic_light_stop_distance` | 10.0 m | Distance threshold for traffic light stopping |
+| `traffic_light_consideration_distance` | 10.0 m | Distance threshold for traffic light stopping |
 | `emergency_stop_distance` | 2.0 m | Distance threshold for emergency stop |
 | `state_update_rate` | 10.0 Hz | Rate at which state machine updates |
 
