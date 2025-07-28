@@ -2,7 +2,7 @@
 state_update_rate: 10.0 # Hz
 # Distances and timeouts
 traffic_light_consideration_distance: 45.0 # how many meters before a traffic light is considered for stopping
-traffic_light_stop_distance: 10.0 # how many meters before traffic light to stop
+traffic_light_stop_distance: 17.0 # how many meters before traffic light to stop
 no_traffic_light_seen_timeout: 10.0 # seconds before resetting stale data
 ignore_red_duration: 10.0 # seconds to ignore red lights after a green transition
 traffic_light_confidence_threshold: 0.55 # minimum confidence to consider a traffic light
