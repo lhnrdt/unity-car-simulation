@@ -1,7 +1,7 @@
 #include "state_machine/state_machine_node.h"
 #include <actionlib/client/simple_action_client.h>
 #include <angles/angles.h>
-#include <control/StartStopAction.h>
+#include <communication/StartStopAction.h>
 #include <geometry_msgs/PoseStamped.h>  // for PoseStamped
 #include <geometry_msgs/Twist.h>
 #include <nav_msgs/Path.h>
@@ -51,7 +51,7 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), controller_running_(f
 
   // Initialize action client for controller
   controller_action_client_.reset(
-      new actionlib::SimpleActionClient<control::StartStopAction>("/controller_action", true));
+      new actionlib::SimpleActionClient<communication::StartStopAction>("/controller_action", true));
   ROS_INFO("Waiting for controller action server...");
   controller_action_client_->waitForServer();
   ROS_INFO("Connected to controller action server.");
@@ -356,7 +356,7 @@ void StateMachine::publishState(DrivingState state) {
 }
 
 void StateMachine::startController() {
-  control::StartStopGoal goal;
+  communication::StartStopGoal goal;
   goal.start = true;
   goal.enable_logging = false;
   controller_action_client_->sendGoal(goal);

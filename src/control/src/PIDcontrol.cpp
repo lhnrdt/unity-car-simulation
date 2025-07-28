@@ -8,7 +8,7 @@
 
 #include <actionlib/server/simple_action_server.h>
 #include <actionlib_msgs/GoalStatus.h>
-#include <control/StartStopAction.h>
+#include <communication/StartStopAction.h>
 #include <ros/ros.h>
 #include <std_msgs/Bool.h>
 
@@ -21,7 +21,7 @@
 #include <string>
 
 class PIDControllerNode {
-  typedef actionlib::SimpleActionServer<control::StartStopAction> ActionServerType;
+  typedef actionlib::SimpleActionServer<communication::StartStopAction> ActionServerType;
   double getYawFromPose(const geometry_msgs::Pose& pose) {
     tf::Quaternion q(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
     return tf::getYaw(q);
@@ -74,8 +74,8 @@ class PIDControllerNode {
   std::unique_ptr<ActionServerType> action_server_;
   void actionCallback() {
     auto goal = action_server_->acceptNewGoal();
-    control::StartStopResult result;
-    control::StartStopFeedback feedback;
+    communication::StartStopResult result;
+    communication::StartStopFeedback feedback;
     if (goal->start) {
       if (!running_) {
         // On first start, trigger drive forward mode
