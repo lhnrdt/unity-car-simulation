@@ -4,7 +4,7 @@
 #include <actionlib/client/simple_action_client.h>
 #include <actionlib/client/terminal_state.h>
 #include <communication/SetPlannerMode.h>
-#include <control/StartStopAction.h>    // for controller action client
+#include <communication/StartStopAction.h>    // for controller action client
 #include <geometry_msgs/PoseStamped.h>  // for geometry_msgs::PoseStamped
 #include <geometry_msgs/Twist.h>
 #include <move_base_msgs/MoveBaseAction.h>
@@ -82,7 +82,7 @@ class StateMachine {
   int green_detection_count_;
 
   // Controller action client
-  std::unique_ptr<actionlib::SimpleActionClient<control::StartStopAction> > controller_action_client_; 
+  std::unique_ptr<actionlib::SimpleActionClient<communication::StartStopAction> > controller_action_client_; 
   bool controller_running_;  // initialized in constructor
   // Move base action client
   actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* move_base_ac_;  // initialized in constructor

@@ -1,6 +1,0 @@
-# Request
-string mode_name
----
-# Response
-bool success
-string message
