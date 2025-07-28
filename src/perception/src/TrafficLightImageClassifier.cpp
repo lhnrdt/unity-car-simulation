@@ -8,84 +8,54 @@
 namespace perception {
 namespace traffic_light {
 
-bool has_circular_blob(const cv::Mat& mask, float roundness_threshold = 0.52) {
-  std::vector<std::vector<cv::Point>> contours;
-  cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
-
-  for (const auto& contour : contours) {
-    float area = cv::contourArea(contour);
-
-    cv::Point2f center;
-    float radius;
-    cv::minEnclosingCircle(contour, center, radius);
-
-    float circle_area = CV_PI * radius * radius;
-    float roundness = area / circle_area;
-    if (roundness > roundness_threshold)
-      return true;
-  }
-  return false;
-}
-
+// Classify only the color state and its confidence
 int ImageClassifier::classify_state(const cv::Mat& image, const Config& cfg, float& confidence) {
-  if (image.empty()) {
-    confidence = 0.0f;
+  if (image.empty())
     return communication::TrafficLight::UNKNOWN;
-  }
-
-  // Convert to HSV
   cv::Mat hsv;
   cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
-
-  // Define masks for red and green
-  cv::Mat mask_red1, mask_red2, mask_red, mask_green;
-
-  // Red HSV range (note: H is 0-179 in OpenCV)
-  cv::inRange(hsv, cv::Scalar(0, 120, 220), cv::Scalar(10, 255, 255), mask_red1);
-  cv::inRange(hsv, cv::Scalar(170, 120, 220), cv::Scalar(179, 255, 255), mask_red2);
+  cv::Mat mask_red1, mask_red2, mask_red, mask_yellow, mask_green;
+  // red ranges
+  cv::inRange(hsv, cv::Scalar(0, 120, 100), cv::Scalar(10, 255, 255), mask_red1);
+  cv::inRange(hsv, cv::Scalar(170, 120, 100), cv::Scalar(180, 255, 255), mask_red2);
   cv::bitwise_or(mask_red1, mask_red2, mask_red);
+  // yellow range
+  cv::inRange(hsv, cv::Scalar(20, 120, 120), cv::Scalar(35, 255, 255), mask_yellow);
+  // green range
+  cv::inRange(hsv, cv::Scalar(45, 100, 100), cv::Scalar(85, 255, 255), mask_green);
+  int total = image.rows * image.cols;
+  double red_frac = total > 0 ? (double)cv::countNonZero(mask_red) / total : 0.0;
+  double yellow_frac = total > 0 ? (double)cv::countNonZero(mask_yellow) / total : 0.0;
+  double green_frac = total > 0 ? (double)cv::countNonZero(mask_green) / total : 0.0;
+  double p_red = 0, p_yellow = 0, p_green = 0;
+  double sum = red_frac + yellow_frac + green_frac;
+  if (sum > 0) {
+    p_red = red_frac / sum;
+    p_yellow = yellow_frac / sum;
+    p_green = green_frac / sum;
+    // Amplify sensitivity
+    p_red *= cfg.sensitivity_factor;
+    p_green *= cfg.sensitivity_factor;
+    double wsum = p_red + p_yellow + p_green;
+    if (wsum > 0) {
+      p_red /= wsum;
+      p_yellow /= wsum;
+      p_green /= wsum;
+    }
 
-  // Green HSV range
-  cv::inRange(hsv, cv::Scalar(55, 120, 220), cv::Scalar(70, 255, 255), mask_green);
-
-  // Optional: clean up the masks using morphology to reduce noise
-  cv::Mat kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(3, 3));
-  cv::morphologyEx(mask_red, mask_red, cv::MORPH_OPEN, kernel);
-  cv::morphologyEx(mask_green, mask_green, cv::MORPH_OPEN, kernel);
-
-  /*
-  bool red_blob_valid = has_circular_blob(mask_red);
-  bool green_blob_valid = has_circular_blob(mask_green);
-  
-  if (!red_blob_valid && !green_blob_valid) {
-    confidence = 0.0f;
-    return communication::TrafficLight::UNKNOWN;
+    // Set confidence based on the maximum color fraction
+    confidence = std::max({p_red, p_yellow, p_green});
   }
-  */
-  
-
-  // Count non-zero pixels in masks
-  int total_pixels = image.rows * image.cols;
-  double red_frac = total_pixels > 0 ? (double)cv::countNonZero(mask_red) / total_pixels : 0.0;
-  double green_frac = total_pixels > 0 ? (double)cv::countNonZero(mask_green) / total_pixels : 0.0;
-
-  // Apply sensitivity scaling
-  double p_red = red_frac * cfg.sensitivity_factor;
-  double p_green = green_frac * cfg.sensitivity_factor;
-
-  // Normalize between red and green only
-  double sum = p_red + p_green;
-  if (sum > 0.0) {
-    p_red /= sum;
-    p_green /= sum;
-    confidence = std::max(p_red, p_green);
-    return (p_red >= p_green) ? communication::TrafficLight::RED : communication::TrafficLight::GREEN;
+  // decide state exactly as original logic: yellow only if red==green, confidence = red*factor
+  bool eq = std::fabs(p_red - p_green) < cfg.epsilon;
+  if (eq && p_yellow > 0) {
+    confidence = 0.0f;  // no clear state
+    return communication::TrafficLight::UNKNOWN;
+  } else if (p_red >= p_green) {
+    return communication::TrafficLight::RED;
   } else {
-    confidence = 0.0f;
-    return communication::TrafficLight::UNKNOWN;
+    return communication::TrafficLight::GREEN;
   }
-
 }
 
 float ImageClassifier::compute_facing_confidence(const cv::Rect& roiRect, const cv::Mat& depth_img,
@@ -149,7 +119,7 @@ TrafficLightState ImageClassifier::classify_image(const cv::Rect& roiRect, const
 
   TrafficLightState state;
   state.state = st;
-  state.confidence = state_confidence;  // combine state and facing confidence
+  state.confidence = 0.99f * state_confidence + 0.01f * facing_conf;  // combine state and facing confidence
   state.position = geometry_msgs::Point();
   state.distance = distance;
   // original compute_distance is unchanged
