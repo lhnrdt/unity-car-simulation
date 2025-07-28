@@ -124,6 +124,7 @@ void StateMachine::carsCallback(const communication::Cars::ConstPtr& msg) {
 }
 
 void StateMachine::UpdateLastDetectedTrafficLight(const communication::TrafficLight* best_light) {
+  ROS_INFO_THROTTLE(2.0, "Detected traffic light with state: %d",best_light->state);
   last_traffic_light_msg_time_ = ros::Time::now();
   latest_traffic_light_state_ = boost::make_shared<communication::TrafficLight>(*best_light);
 }
