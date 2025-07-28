@@ -77,22 +77,11 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
     return;
   }
 
-  bool seen_red = false;
-  bool seen_green = false;
   // Find the traffic light with the highest confidence, ignoring YELLOW
   const communication::TrafficLight* best_light = nullptr;
   for (const auto& light : msg->lights) {
     if (light.state == communication::TrafficLight::YELLOW) {
       continue;  // Ignore YELLOW lights
-    }
-    if(light.state == communication::TrafficLight::RED) {
-      seen_red = true;
-    } else if(light.state == communication::TrafficLight::GREEN) {
-      seen_green = true;
-    }
-    if(seen_red && seen_green) {
-      // If both red and green lights are seen, ignore this message
-      continue;
     }
     if (light.confidence >= traffic_light_confidence_threshold_) {
       // Only consider lights with confidence above the threshold
@@ -388,15 +377,14 @@ bool StateMachine::needToStopForTrafficLight() {
     return false;
   }
 
-  
   bool is_red = latest_traffic_light_state_->state == communication::TrafficLight::RED;
   double traffic_light_distance = latest_traffic_light_state_->distance;
-  
+
   if (is_red && traffic_light_distance < traffic_light_stop_distance_) {
     ROS_WARN_THROTTLE(2.0, "Already to close to Traffic light. Rush Rush ! Hopefully you don't get a ticket :P !");
     return false;
   }
-  
+
   bool within_distance = traffic_light_distance < traffic_light_consideration_distance_;
 
   if (is_red && within_distance) {

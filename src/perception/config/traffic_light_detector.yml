@@ -2,7 +2,7 @@
 throttle_rate: 20.0 # processing throttle rate (Hz)
 use_semantic: true # whether to use semantic segmentation camera
 pixel_threshold: 10 # min semantic pixels before region finding
-min_confidence: 0.40 # min probability for semantic segmentation
+min_confidence: 0.20 # min probability for semantic segmentation
 area_change_threshold: 0.5 # % area change to trigger detection
 min_distance: 1.5 # min valid detection distance (m)
 max_distance: 150.0 # max valid detection distance (m)
