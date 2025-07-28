@@ -92,6 +92,8 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
     }
     if(seen_red && seen_green) {
       // If both red and green lights are seen, ignore this message
+      green_detection_count_ = 0;
+      red_detection_count_ = 0;
       continue;
     }
     if (light.confidence >= traffic_light_confidence_threshold_) {
@@ -172,6 +174,7 @@ void StateMachine::updateState() {
       if (isTrafficLightGreen()) {
         new_state = FOLLOW_PATH;
       } else {
+        StateMachine::checkForEmergencyStop();
         new_state = STOP_AT_TRAFFIC_LIGHT;
       }
       break;
@@ -352,13 +355,24 @@ move_base_msgs::MoveBaseGoal StateMachine::createStopAtRedLightGoal(double traff
   return goal;
 }
 
+void StateMachine::checkForEmergencyStop(){
+  if (!latest_traffic_light_state_ ) {
+    return;
+  }
+  bool is_red = latest_traffic_light_state_->state == communication::TrafficLight::RED;
+  double traffic_light_distance = latest_traffic_light_state_->distance;
+  
+  if (is_red && traffic_light_distance < traffic_light_stop_distance_) {
+    forceStopCar();
+  }
+}
+
 void StateMachine::forceStopCar() {
   move_base_ac_->cancelAllGoals();
   geometry_msgs::Twist stop_twist;
   stop_twist.linear.x = 0.0;
   stop_twist.angular.z = 0.0;
   cmd_vel_pub_.publish(stop_twist);
-  ROS_INFO("Force stopped the car by publishing zero velocity.");
 }
 
 std::string StateMachine::stateToString(DrivingState state) {
@@ -393,7 +407,8 @@ bool StateMachine::needToStopForTrafficLight() {
   double traffic_light_distance = latest_traffic_light_state_->distance;
   
   if (is_red && traffic_light_distance < traffic_light_stop_distance_) {
-    ROS_WARN_THROTTLE(2.0, "Already to close to Traffic light. Rush Rush ! Hopefully you don't get a ticket :P !");
+    ROS_WARN_THROTTLE(2.0, "Already to close to Traffic light. Force Stop !");
+    forceStopCar();
     return false;
   }
   

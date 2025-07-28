@@ -70,15 +70,17 @@ void SegmentationDetector::process(cv::Mat& depth_img, cv::Mat& rgb_img, cv::Mat
   }
 
   // Publish the lights message
-  lights_pub_.publish(traffic_light_msgs);
+  if (!traffic_light_msgs.lights.empty()) {
+    lights_pub_.publish(traffic_light_msgs);
 
-  // Publish the annotated image with detected regions
-  cv_bridge::CvImage vis_msg;
-  vis_msg.header.stamp = ros::Time::now();
-  vis_msg.header.frame_id = "camera_frame";  // Adjust as needed
-  vis_msg.encoding = sensor_msgs::image_encodings::BGR8;
-  vis_msg.image = annotated_image;
-  vis_pub_.publish(vis_msg.toImageMsg());
+    // Publish the annotated image with detected regions
+    cv_bridge::CvImage vis_msg;
+    vis_msg.header.stamp = ros::Time::now();
+    vis_msg.header.frame_id = "camera_frame";  // Adjust as needed
+    vis_msg.encoding = sensor_msgs::image_encodings::BGR8;
+    vis_msg.image = annotated_image;
+    vis_pub_.publish(vis_msg.toImageMsg());
+  }
 }
 
 bool SegmentationDetector::process_region(const cv::Rect& region, const cv::Mat& rgb_img, const cv::Mat& depth_img,

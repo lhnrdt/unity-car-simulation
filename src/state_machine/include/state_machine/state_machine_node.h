@@ -101,6 +101,7 @@ class StateMachine {
   void startController();
   void sendStopAtRedLightGoal();
   void forceStopCar();
+  void checkForEmergencyStop();
   move_base_msgs::MoveBaseGoal createStopAtRedLightGoal(double traffic_light_distance);
   void publishState(DrivingState state);
   void transitionToState(DrivingState new_state);
