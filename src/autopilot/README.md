@@ -11,7 +11,7 @@ roslaunch autopilot follow_waypoints.launch
 
 To start the car:
 ```bash
-rostopic pub -1 /controller_action/goal control/StartStopActionGoal '{goal: {start: true, enable_logging: false}}'
+rostopic pub -1 /controller_action/goal communication/StartStopActionGoal '{goal: {start: true, enable_logging: false}}'
 ```
 
 Further details in the [Control Package](../control/README.md).

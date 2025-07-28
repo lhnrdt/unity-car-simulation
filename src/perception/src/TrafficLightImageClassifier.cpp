@@ -119,7 +119,7 @@ TrafficLightState ImageClassifier::classify_image(const cv::Rect& roiRect, const
 
   TrafficLightState state;
   state.state = st;
-  state.confidence = state_confidence;  // combine state and facing confidence
+  state.confidence = 0.99f * state_confidence + 0.01f * facing_conf;  // combine state and facing confidence
   state.position = geometry_msgs::Point();
   state.distance = distance;
   // original compute_distance is unchanged
