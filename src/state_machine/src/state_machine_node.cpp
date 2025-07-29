@@ -241,14 +241,14 @@ void StateMachine::transitionToState(DrivingState new_state) {
                           srv.response.message.c_str());
       }
     } else {
-      ROS_ERROR("Failed to call SetPlannerMode service in trajectory_planner.");
+      ROS_ERROR("Failed to call SetPlannerMode service in planning.");
     }
   }
 
   if (new_state == STOP_AT_TRAFFIC_LIGHT && move_base_ac_) {
     //Cancel all goals of move_base in trajectory planner
     move_base_ac_->cancelAllGoals();
-    // Call SetPlannerMode service in trajectory_planner with mode_name="STRICT"
+    // Call SetPlannerMode service in planning with mode_name="STRICT"
     communication::SetPlannerMode srv;
     srv.request.mode_name = "STRICT";
     if (planner_mode_client_.call(srv)) {
@@ -259,7 +259,7 @@ void StateMachine::transitionToState(DrivingState new_state) {
                           srv.response.message.c_str());
       }
     } else {
-      ROS_ERROR("Failed to call SetPlannerMode service in trajectory_planner. Forcing stop!");
+      ROS_ERROR("Failed to call SetPlannerMode service in planning. Forcing stop!");
     }
     sendStopAtRedLightGoal();
   }

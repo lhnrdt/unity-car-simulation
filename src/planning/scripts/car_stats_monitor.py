@@ -1,6 +1,10 @@
 
 #!/usr/bin/env python3
 
+""" Quick script to monitor car statistics such as velocity, acceleration, and turning radius.
+This was used to determine the car's capabilities and limitations for the trajectory planner.
+ """
+
 import rospy
 import tf
 import numpy as np
