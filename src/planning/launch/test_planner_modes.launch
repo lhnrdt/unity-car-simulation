@@ -48,21 +48,21 @@
     </node>
 
     <!-- Planning -->
-    <rosparam file="$(find trajectory_planner)/config/waypoints.yaml" command="load"/>
-    <node pkg="trajectory_planner" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
-    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
-    <node pkg="trajectory_planner" type="planner_mode_handler_node" name="planner_mode_handler_node" output="screen"/>
+    <rosparam file="$(find planning)/config/waypoints.yaml" command="load"/>
+    <node pkg="planning" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
+    <node pkg="planning" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
+    <node pkg="planning" type="planner_mode_handler_node" name="planner_mode_handler_node" output="screen"/>
     <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node" name="slice_laserscan">
         <rosparam command="load" file="$(find perception)/config/slice_laserscan.yml" />
         <remap from="cloud_in" to="/perception/pcl/points_preprocessed"/>
         <remap from="scan" to="/slice_scan"/>
     </node>
     <node pkg="move_base" type="move_base" name="move_base" output="screen">
-        <rosparam file="$(find trajectory_planner)/config/global_planner.yaml" command="load"/>
-        <rosparam file="$(find trajectory_planner)/config/teb_local_planner.yaml" command="load" />
-        <rosparam file="$(find trajectory_planner)/config/move_base.yaml" command="load"/>
-        <rosparam file="$(find trajectory_planner)/config/local_costmap.yaml" command="load" />
-        <rosparam file="$(find trajectory_planner)/config/global_costmap.yaml" command="load" />
+        <rosparam file="$(find planning)/config/global_planner.yaml" command="load"/>
+        <rosparam file="$(find planning)/config/teb_local_planner.yaml" command="load" />
+        <rosparam file="$(find planning)/config/move_base.yaml" command="load"/>
+        <rosparam file="$(find planning)/config/local_costmap.yaml" command="load" />
+        <rosparam file="$(find planning)/config/global_costmap.yaml" command="load" />
         <remap from="/move_base_simple/goal" to="/next_waypoint" />
     </node>
 

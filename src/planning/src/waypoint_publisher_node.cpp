@@ -10,7 +10,7 @@
 #include <nav_msgs/OccupancyGrid.h>
 #include <nav_msgs/Path.h>
 #include <ros/ros.h>
-#include <trajectory_planner/waypoint_publisher.h>
+#include <planning/waypoint_publisher.h>
 #include <sstream>
 
 static std::string g_frame_id;

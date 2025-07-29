@@ -93,11 +93,11 @@
 
 
     <!-- Start Planning Module-->
-    <rosparam file="$(find trajectory_planner)/config/waypoints.yaml" command="load"/>
+    <rosparam file="$(find planning)/config/waypoints.yaml" command="load"/>
 
 
-    <node pkg="trajectory_planner" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
-    <node pkg="trajectory_planner" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
+    <node pkg="planning" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
+    <node pkg="planning" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
 
     <!-- PointCloud to LaserScan slice for local costmap -->
     <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node" name="slice_laserscan">
@@ -114,11 +114,11 @@
     </node>
 
     <node pkg="move_base" type="move_base" name="move_base" output="screen">
-        <rosparam file="$(find trajectory_planner)/config/global_planner.yaml" command="load"/>
-        <rosparam file="$(find trajectory_planner)/config/teb_local_planner.yaml" command="load" />
-        <rosparam file="$(find trajectory_planner)/config/move_base.yaml" command="load"/>
-        <rosparam file="$(find trajectory_planner)/config/local_costmap.yaml" command="load" />
-        <rosparam file="$(find trajectory_planner)/config/global_costmap.yaml" command="load" />
+        <rosparam file="$(find planning)/config/global_planner.yaml" command="load"/>
+        <rosparam file="$(find planning)/config/teb_local_planner.yaml" command="load" />
+        <rosparam file="$(find planning)/config/move_base.yaml" command="load"/>
+        <rosparam file="$(find planning)/config/local_costmap.yaml" command="load" />
+        <rosparam file="$(find planning)/config/global_costmap.yaml" command="load" />
         <remap from="/move_base_simple/goal" to="/next_waypoint" />
     </node>
 
@@ -126,7 +126,7 @@
 
 
     <!-- launch the visualization -->
-    <node pkg="rviz" type="rviz" name="rviz" args="-d $(find trajectory_planner)/rviz/paths.rviz" />
+    <node pkg="rviz" type="rviz" name="rviz" args="-d $(find planning)/rviz/paths.rviz" />
 
     <node pkg="simulation" type="run_unity.sh" name="unity_sim" output="screen" />
 

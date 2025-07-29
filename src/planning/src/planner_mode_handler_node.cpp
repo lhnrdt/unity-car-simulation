@@ -60,7 +60,7 @@ class PlannerModeHandler {
   }
 
   void loadParamsFromConfig() {
-    std::string config_path = ros::package::getPath("trajectory_planner") + "/config/planner_modes.yaml";
+    std::string config_path = ros::package::getPath("planning") + "/config/planner_modes.yaml";
     YAML::Node config = YAML::LoadFile(config_path);
     for (const auto& mode : config) {
       std::string mode_name = mode.first.as<std::string>();

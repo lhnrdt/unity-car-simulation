@@ -5,11 +5,11 @@ sudo apt install ros-noetic-move-base ros-noetic-teb-local-planner\
 # run the main framework
 In directory /project-phase/$
 
-roslaunch trajectory_planner planner_demo.launch
+roslaunch planning planner_demo.launch
 
 In another terminal:
 
-roslaunch trajectory_planner planner.launch
+roslaunch planning planner.launch
 
 If the performance is too slow, decrease the map resolution
 

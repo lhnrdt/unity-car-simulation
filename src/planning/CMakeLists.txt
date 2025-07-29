@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.0.2)
 cmake_policy(SET CMP0048 NEW)
-project(trajectory_planner VERSION 0.0.0)
+project(planning VERSION 0.0.0)
 
 ## Compile as C++11, supported in ROS Kinetic and newer
 # add_compile_options(-std=c++11)
@@ -95,7 +95,7 @@ generate_messages(
 ## DEPENDS: system dependencies of this project that dependent projects also need
 catkin_package(
   INCLUDE_DIRS include
-  # LIBRARIES trajectory_planner  # header-only, no library to export
+  # LIBRARIES planning  # header-only, no library to export
   CATKIN_DEPENDS costmap_2d geometry_msgs nav_msgs roscpp teb_local_planner tf communication roslib message_runtime
   # DEPENDS system_lib  # removed undefined dependency
 )
@@ -205,7 +205,7 @@ target_link_libraries(odometry_emulator_node
 #############
 
 ## Add gtest based cpp test target and link libraries
-# catkin_add_gtest(${PROJECT_NAME}-test test/test_trajectory_planner.cpp)
+# catkin_add_gtest(${PROJECT_NAME}-test test/test_planning.cpp)
 # if(TARGET ${PROJECT_NAME}-test)
 #   target_link_libraries(${PROJECT_NAME}-test ${PROJECT_NAME})
 # endif()

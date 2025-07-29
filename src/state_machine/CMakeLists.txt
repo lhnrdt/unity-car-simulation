@@ -9,11 +9,11 @@ find_package(catkin REQUIRED COMPONENTS
   actionlib
   control
   message_runtime
-  trajectory_planner
+  planning
 )
 
 catkin_package(
-  CATKIN_DEPENDS roscpp std_msgs geometry_msgs communication actionlib control message_runtime trajectory_planner
+  CATKIN_DEPENDS roscpp std_msgs geometry_msgs communication actionlib control message_runtime planning
 )
 
 include_directories(
