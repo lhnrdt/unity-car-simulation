@@ -59,10 +59,10 @@ find_package(pluginlib REQUIRED)
 
 
 ## Generate added messages and services with any dependencies listed here
-generate_messages(
-  DEPENDENCIES
-  std_msgs
-)
+# generate_messages(
+#   DEPENDENCIES
+#   std_msgs
+# )
 
 ################################################
 ## Declare ROS dynamic reconfigure parameters ##
@@ -118,20 +118,20 @@ include_directories(
 
 
 # Add waypoint_publisher_node executable
-add_executable(waypoint_publisher_node src/waypoint_publisher_node.cpp)
+add_executable(waypoint_publisher_node src/waypoint_publisher_node.cc)
 
 # Add odometry_emulator_node executable
-add_executable(odometry_emulator_node src/odometry_emulator_node.cpp)
+add_executable(odometry_emulator_node src/odometry_emulator_node.cc)
 
 # Add planner_mode_handler_node executable
-add_executable(planner_mode_handler_node src/planner_mode_handler_node.cpp)
+add_executable(planner_mode_handler_node src/planner_mode_handler_node.cc)
 
 target_link_libraries(planner_mode_handler_node
   ${catkin_LIBRARIES}
   yaml-cpp
 )
 
-add_executable(map_publisher_node src/map_publisher_node.cpp)
+add_executable(map_publisher_node src/map_publisher_node.cc)
 target_link_libraries(map_publisher_node
   ${catkin_LIBRARIES}
 )
@@ -147,7 +147,7 @@ add_dependencies(waypoint_publisher_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${c
 
 add_dependencies(odometry_emulator_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
-add_dependencies(planner_mode_handler_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS} ${PROJECT_NAME}_generate_messages)
+add_dependencies(planner_mode_handler_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 
 target_link_libraries(waypoint_publisher_node
@@ -205,7 +205,7 @@ target_link_libraries(odometry_emulator_node
 #############
 
 ## Add gtest based cpp test target and link libraries
-# catkin_add_gtest(${PROJECT_NAME}-test test/test_planning.cpp)
+# catkin_add_gtest(${PROJECT_NAME}-test test/test_planning.cc)
 # if(TARGET ${PROJECT_NAME}-test)
 #   target_link_libraries(${PROJECT_NAME}-test ${PROJECT_NAME})
 # endif()
