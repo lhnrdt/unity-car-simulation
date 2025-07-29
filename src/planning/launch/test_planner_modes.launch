@@ -50,7 +50,7 @@
     <!-- Planning -->
     <rosparam file="$(find planning)/config/waypoints.yaml" command="load"/>
     <node pkg="planning" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
-    <node pkg="planning" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
+    <node pkg="planning" type="waypoint_publisher_node" name="waypoint_publisher_node" output="screen"/>
     <node pkg="planning" type="planner_mode_handler_node" name="planner_mode_handler_node" output="screen"/>
     <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node" name="slice_laserscan">
         <rosparam command="load" file="$(find perception)/config/slice_laserscan.yml" />

@@ -97,7 +97,7 @@
 
 
     <node pkg="planning" type="odometry_emulator_node" name="odometry_emulator" output="screen"/>
-    <node pkg="planning" type="waypoint_publisher_node" name="waypoint_publisher" output="screen"/>
+    <node pkg="planning" type="waypoint_publisher_node" name="waypoint_publisher_node" output="screen"/>
 
     <!-- PointCloud to LaserScan slice for local costmap -->
     <node pkg="pointcloud_to_laserscan" type="pointcloud_to_laserscan_node" name="slice_laserscan">

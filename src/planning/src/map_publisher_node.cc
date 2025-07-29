@@ -1,76 +1,72 @@
 #include <nav_msgs/OccupancyGrid.h>
+#include <planning/map_publisher_node.h>
 #include <ros/ros.h>
 
+// Constructor: initialize publisher, subscriber, and base map
+MapPublisherNode::MapPublisherNode(ros::NodeHandle& nh, ros::NodeHandle& pnh) {
+  // Load map metadata from parameters
+  pnh.param("frame_id", map_.header.frame_id, std::string("world"));
+  double resolution;
+  pnh.param("resolution", resolution, 0.8);
+  map_.info.resolution = resolution;
+  int width;
+  pnh.param("width", width, 500);
+  map_.info.width = width;
+  int height;
+  pnh.param("height", height, 200);
+  map_.info.height = height;
+  pnh.param("origin_x", map_.info.origin.position.x, -150.0);
+  pnh.param("origin_y", map_.info.origin.position.y, -75.0);
+  pnh.param("origin_z", map_.info.origin.position.z, 0.0);
+  map_.info.origin.orientation.w = 1.0;
+
+  // Topics
+  std::string pub_topic, sub_topic;
+  pnh.param("publish_topic", pub_topic, std::string("/fixed_map"));
+  pnh.param("subscribe_topic", sub_topic, std::string("/projected_map"));
+
+  // Setup publisher and subscriber
+  map_pub_ = nh.advertise<nav_msgs::OccupancyGrid>(pub_topic, 1, true);
+  map_.data.assign(map_.info.width * map_.info.height, 0);
+  map_sub_ = nh.subscribe<nav_msgs::OccupancyGrid>(sub_topic, 1, &MapPublisherNode::mapCallback, this);
+}
+
+// Overlay incoming data and publish updated map
+void MapPublisherNode::mapCallback(const nav_msgs::OccupancyGridConstPtr& msg) {
+  const auto& pinfo = msg->info;
+  const auto& binfo = map_.info;
+  int bw = binfo.width, bh = binfo.height;
+  double br = binfo.resolution;
+  double ox = binfo.origin.position.x, oy = binfo.origin.position.y;
+  double pr = pinfo.resolution;
+  double px0 = pinfo.origin.position.x, py0 = pinfo.origin.position.y;
+  for (size_t i = 0; i < msg->data.size(); ++i) {
+    int8_t v = msg->data[i];
+    if (v < 0)
+      continue;
+    int x = i % pinfo.width, y = i / pinfo.width;
+    double wx = px0 + (x + 0.5) * pr;
+    double wy = py0 + (y + 0.5) * pr;
+    int bx = static_cast<int>((wx - ox) / br);
+    int by = static_cast<int>((wy - oy) / br);
+    if (bx >= 0 && bx < bw && by >= 0 && by < bh)
+      map_.data[by * bw + bx] = v;
+  }
+  map_.header.stamp = ros::Time::now();
+  map_pub_.publish(map_);
+}
+
+// Enter ROS event loop
+void MapPublisherNode::spin() {
+  ros::spin();
+}
+
+// Main function: instantiate and run
 int main(int argc, char** argv) {
   ros::init(argc, argv, "map_publisher_node");
   ros::NodeHandle nh;
-  ros::NodeHandle pnh("~");  // private handle for parameters
-
-  // Load parameters
-  std::string frame_id, publish_topic, subscribe_topic;
-  double resolution;
-  int width, height;
-  double origin_x, origin_y, origin_z;
-  pnh.param("frame_id", frame_id, std::string("world"));
-  pnh.param("resolution", resolution, 0.8);
-  pnh.param("width", width, 500);
-  pnh.param("height", height, 200);
-  pnh.param("origin_x", origin_x, -150.0);
-  pnh.param("origin_y", origin_y, -75.0);
-  pnh.param("origin_z", origin_z, 0.0);
-  pnh.param("publish_topic", publish_topic, std::string("/fixed_map"));
-  pnh.param("subscribe_topic", subscribe_topic, std::string("/projected_map"));
-
-  // Publisher for the fixed map
-  ros::Publisher map_pub = nh.advertise<nav_msgs::OccupancyGrid>(publish_topic, 1, true);
-
-  // Define base map parameters
-  nav_msgs::OccupancyGrid map;
-  map.header.frame_id = frame_id;  // or appropriate frame
-  map.info.resolution = resolution;
-  map.info.width = width;
-  map.info.height = height;
-  map.info.origin.position.x = origin_x;
-  map.info.origin.position.y = origin_y;
-  map.info.origin.position.z = origin_z;
-  map.info.origin.orientation.w = 1.0;
-
-  // Initialize map data to free space (0)
-  map.data.assign(map.info.width * map.info.height, 0);
-
-  // Subscribe to projected_map and overlay its data
-  ros::Subscriber map_sub =
-      nh.subscribe<nav_msgs::OccupancyGrid>(subscribe_topic, 1, [&](const nav_msgs::OccupancyGridConstPtr& msg) {
-        // Overlay incoming occupancy onto base map using world coordinates
-        const auto& pinfo = msg->info;
-        const auto& binfo = map.info;
-        int bwidth = binfo.width;
-        int bheight = binfo.height;
-        double bres = binfo.resolution;
-        double borx = binfo.origin.position.x;
-        double bory = binfo.origin.position.y;
-        double pres = pinfo.resolution;
-        double porx = pinfo.origin.position.x;
-        double pory = pinfo.origin.position.y;
-        for (size_t idx = 0; idx < msg->data.size(); ++idx) {
-          int8_t v = msg->data[idx];
-          if (v < 0)
-            continue;
-          int px = idx % pinfo.width;
-          int py = idx / pinfo.width;
-          double wx = porx + (px + 0.5) * pres;
-          double wy = pory + (py + 0.5) * pres;
-          int bx = static_cast<int>((wx - borx) / bres);
-          int by = static_cast<int>((wy - bory) / bres);
-          if (bx >= 0 && bx < bwidth && by >= 0 && by < bheight) {
-            size_t bidx = by * bwidth + bx;
-            map.data[bidx] = v;
-          }
-        }
-        map.header.stamp = ros::Time::now();
-        map_pub.publish(map);
-      });
-  ros::spin();
-
+  ros::NodeHandle pnh("~");
+  MapPublisherNode node(nh, pnh);
+  node.spin();
   return 0;
 }

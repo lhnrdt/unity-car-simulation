@@ -1,45 +1,42 @@
 #include <nav_msgs/Odometry.h>
+#include <planning/odometry_emulator_node.h>
 #include <ros/ros.h>
 #include <tf/transform_listener.h>
 
-int main(int argc, char** argv) {
-  ros::init(argc, argv, "tf_to_odom_node");
-  ros::NodeHandle nh;
-  ros::Publisher odom_pub = nh.advertise<nav_msgs::Odometry>("odom", 10);
-  tf::TransformListener tf_listener;
+// Constructor: initialize publisher and parameters
+OdometryEmulatorNode::OdometryEmulatorNode(const std::string& parent_frame, const std::string& child_frame,
+                                           const std::string& odom_topic, double publish_rate)
+    : nh_(), tf_listener_(), parent_frame_(parent_frame), child_frame_(child_frame), rate_(publish_rate) {
+  odom_pub_ = nh_.advertise<nav_msgs::Odometry>(odom_topic, 10);
+}
 
-  // Wait for valid time (important for simulation)
+// Spin method: wait for transforms and publish odometry in a loop
+void OdometryEmulatorNode::spin() {
   ROS_INFO("Waiting for valid time...");
   while (ros::ok() && ros::Time::now().toSec() == 0.0) {
     ros::Duration(0.1).sleep();
   }
-
-  ROS_INFO("Valid time received. Waiting for transform from world to OurCar/INS...");
-  // Wait for the transform to become available
+  ROS_INFO("Valid time received. Waiting for transform from %s to %s...", parent_frame_.c_str(), child_frame_.c_str());
   try {
-    tf_listener.waitForTransform("world", "OurCar/INS", ros::Time(0), ros::Duration(5.0));
+    tf_listener_.waitForTransform(parent_frame_, child_frame_, ros::Time(0), ros::Duration(5.0));
     ROS_INFO("Transform available. Starting odometry publishing.");
   } catch (tf::TransformException& ex) {
     ROS_ERROR("Timeout waiting for transform: %s", ex.what());
-    return 1;
+    return;
   }
-
-  ros::Rate rate(10.0);
-  while (nh.ok()) {
+  while (nh_.ok()) {
     tf::StampedTransform transform;
     try {
-      tf_listener.lookupTransform("world", "OurCar/INS", ros::Time(0), transform);
+      tf_listener_.lookupTransform(parent_frame_, child_frame_, ros::Time(0), transform);
     } catch (tf::TransformException& ex) {
       ROS_WARN("%s", ex.what());
       ros::Duration(0.1).sleep();
       continue;
     }
-
     nav_msgs::Odometry odom;
     odom.header.stamp = ros::Time::now();
-    odom.header.frame_id = "world";
-    odom.child_frame_id = "OurCar/INS";
-
+    odom.header.frame_id = parent_frame_;
+    odom.child_frame_id = child_frame_;
     odom.pose.pose.position.x = transform.getOrigin().x();
     odom.pose.pose.position.y = transform.getOrigin().y();
     odom.pose.pose.position.z = transform.getOrigin().z();
@@ -47,14 +44,18 @@ int main(int argc, char** argv) {
     odom.pose.pose.orientation.y = transform.getRotation().y();
     odom.pose.pose.orientation.z = transform.getRotation().z();
     odom.pose.pose.orientation.w = transform.getRotation().w();
-
-    // Optional: you can estimate velocities here, or leave them zero
+    // velocities left zero
     odom.twist.twist.linear.x = 0.0;
     odom.twist.twist.angular.z = 0.0;
-
-    odom_pub.publish(odom);
-    rate.sleep();
+    odom_pub_.publish(odom);
+    rate_.sleep();
   }
+}
 
+// Main: initialize ROS and run node
+int main(int argc, char** argv) {
+  ros::init(argc, argv, "tf_to_odom_node");
+  OdometryEmulatorNode node;
+  node.spin();
   return 0;
 }
