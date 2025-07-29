@@ -118,20 +118,20 @@ include_directories(
 
 
 # Add waypoint_publisher_node executable
-add_executable(waypoint_publisher_node src/waypoint_publisher_node.cc)
+add_executable(waypoint_publisher_node src/waypoint_publisher_node.cpp)
 
 # Add odometry_emulator_node executable
-add_executable(odometry_emulator_node src/odometry_emulator_node.cc)
+add_executable(odometry_emulator_node src/odometry_emulator_node.cpp)
 
 # Add planner_mode_handler_node executable
-add_executable(planner_mode_handler_node src/planner_mode_handler_node.cc)
+add_executable(planner_mode_handler_node src/planner_mode_handler_node.cpp)
 
 target_link_libraries(planner_mode_handler_node
   ${catkin_LIBRARIES}
   yaml-cpp
 )
 
-add_executable(map_publisher_node src/map_publisher_node.cc)
+add_executable(map_publisher_node src/map_publisher_node.cpp)
 target_link_libraries(map_publisher_node
   ${catkin_LIBRARIES}
 )
@@ -205,7 +205,7 @@ install(DIRECTORY include/${PROJECT_NAME}/
 #############
 
 ## Add gtest based cpp test target and link libraries
-# catkin_add_gtest(${PROJECT_NAME}-test test/test_planning.cc)
+# catkin_add_gtest(${PROJECT_NAME}-test test/test_planning.cpp)
 # if(TARGET ${PROJECT_NAME}-test)
 #   target_link_libraries(${PROJECT_NAME}-test ${PROJECT_NAME})
 # endif()

@@ -1,6 +1,4 @@
-#ifndef PLANNING_WAYPOINT_PUBLISHER_H
-#define PLANNING_WAYPOINT_PUBLISHER_H
-
+#pragma once
 #include <XmlRpcValue.h>
 #include <actionlib/client/simple_action_client.h>
 #include <actionlib_msgs/GoalStatusArray.h>
@@ -115,5 +113,3 @@ class WaypointPublisherNode {
            wp.pose.position.y >= bounds.min_y && wp.pose.position.y <= bounds.max_y;
   }
 };
-
-#endif  // PLANNING_WAYPOINT_PUBLISHER_H

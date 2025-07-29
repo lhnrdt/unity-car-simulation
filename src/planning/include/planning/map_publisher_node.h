@@ -1,6 +1,4 @@
-#ifndef PLANNING_MAP_PUBLISHER_NODE_H
-#define PLANNING_MAP_PUBLISHER_NODE_H
-
+#pragma once
 #include <ros/ros.h>
 #include <nav_msgs/OccupancyGrid.h>
 
@@ -22,4 +20,3 @@ private:
   nav_msgs::OccupancyGrid map_; // Base occupancy grid
 };
 
-#endif  // PLANNING_MAP_PUBLISHER_NODE_H

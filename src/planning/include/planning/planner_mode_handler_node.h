@@ -1,6 +1,4 @@
-#ifndef PLANNING_PLANNER_MODE_HANDLER_NODE_H
-#define PLANNING_PLANNER_MODE_HANDLER_NODE_H
-
+#pragma once
 #include <communication/SetPlannerMode.h>
 #include <dynamic_reconfigure/Config.h>
 #include <dynamic_reconfigure/DoubleParameter.h>
@@ -51,5 +49,3 @@ class PlannerModeHandler {
   // mode_name -> (service_name -> (param_name -> value))
   std::map<std::string, std::map<std::string, std::map<std::string, ParamValue>>> mode_params_;
 };
-
-#endif  // PLANNING_PLANNER_MODE_HANDLER_NODE_H

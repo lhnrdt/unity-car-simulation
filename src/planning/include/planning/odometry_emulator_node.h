@@ -1,6 +1,4 @@
-#ifndef PLANNING_ODOMETRY_EMULATOR_NODE_H
-#define PLANNING_ODOMETRY_EMULATOR_NODE_H
-
+#pragma once
 #include <nav_msgs/Odometry.h>
 #include <ros/ros.h>
 #include <tf/transform_listener.h>
@@ -23,5 +21,3 @@ class OdometryEmulatorNode {
   std::string child_frame_;
   ros::Rate rate_;
 };
-
-#endif  // PLANNING_ODOMETRY_EMULATOR_NODE_H
