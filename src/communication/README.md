@@ -6,6 +6,3 @@ This package contains all shared ROS message, service, and action definitions fo
 - `msg/` – Custom message definitions
 - `srv/` – Service definitions
 - `action/` – Action definitions
-
-## Usage
-Add this package as a dependency in your node's `package.xml` and `CMakeLists.txt` to use the shared interfaces. 

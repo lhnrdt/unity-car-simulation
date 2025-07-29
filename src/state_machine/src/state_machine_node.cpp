@@ -20,18 +20,19 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), controller_running_(f
   // Initialize state
   current_state_ = IDLE;
   current_state_string_ = "IDLE";
+
   // Load parameters from ROS parameter server
   ros::NodeHandle pnh("~");
   pnh.param("traffic_light_consideration_distance", traffic_light_consideration_distance_, 15.0);
-  pnh.param("emergency_stop_distance", emergency_stop_distance_, 10.0);
   pnh.param("state_update_rate", state_update_rate_, 10.0);
-  // Load additional parameters
+
+  // Load additional parameters from YAML
   pnh.param("no_traffic_light_seen_timeout", no_traffic_light_seen_timeout_, 10.0);
   pnh.param("traffic_light_stop_distance", traffic_light_stop_distance_, 10.0);
   pnh.param("traffic_light_confidence_threshold", traffic_light_confidence_threshold_, 0.7);
   pnh.param("traffic_light_detection_count_threshold", traffic_light_detection_count_threshold, 5.0);
-  // Duration to ignore red lights after green transition
   pnh.param("ignore_red_duration", ignore_red_duration_, 8.0);
+
   // Initialize ignore red until time
   ignore_red_until_ = ros::Time(0);
   red_detection_count_ = 0;
@@ -44,7 +45,6 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), controller_running_(f
   // Initialize subscribers
   traffic_light_state_sub_ =
       nh_.subscribe("/perception/traffic_lights", 1, &StateMachine::trafficLightStateCallback, this);
-  //cars_sub_ = nh_.subscribe("/perception/cars", 1, &StateMachine::carsCallback, this);
   odometry_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1, &StateMachine::odometryCallback, this);
   waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this);  // New subscriber
 
@@ -59,7 +59,7 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), controller_running_(f
   planner_mode_client_ = nh_.serviceClient<communication::SetPlannerMode>("/planner/set_mode");
 
   //Sleep to allow subscribers to connect
-  ros::Duration(2.0).sleep();
+  ros::Duration(1.0).sleep();
 
   // Initialize timer for state machine updates
   state_timer_ = nh_.createTimer(ros::Duration(1.0 / state_update_rate_), &StateMachine::stateTimerCallback, this);
@@ -71,6 +71,11 @@ StateMachine::~StateMachine() {
   ROS_INFO("State Machine destroyed!");
 }
 
+/**
+ * @brief Callback for traffic light state updates.
+ * @param msg The latest traffic light states.
+ * This function processes the traffic light states, updates detection counters, and manages the latest detected traffic light state.
+ */
 void StateMachine::trafficLightStateCallback(const communication::TrafficLights::ConstPtr& msg) {
   if (!msg || msg->lights.empty()) {
     latest_traffic_light_state_.reset();
@@ -113,33 +118,43 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
   }
 }
 
-void StateMachine::carsCallback(const communication::Cars::ConstPtr& msg) {
-  latest_cars_ = msg;
-  last_cars_msg_time_ = ros::Time::now();
-  ROS_DEBUG("Received %lu cars", msg->cars.size());
-  if (msg->cars.size() > 0) {
-    ROS_INFO_THROTTLE(2.0, "[Cars] Detected %lu car(s). Closest car distance: %.2f m", msg->cars.size(),
-                      (msg->cars.empty() ? -1.0 : msg->cars[0].distance));
-  }
-}
-
+/**
+ * @brief Update the last detected traffic light state.
+ * @param best_light The best detected traffic light to update the state with.
+ * This function updates the latest traffic light state and resets the last message time.
+ */
 void StateMachine::UpdateLastDetectedTrafficLight(const communication::TrafficLight* best_light) {
-  ROS_INFO_THROTTLE(2.0, "Detected traffic light with state: %d",best_light->state);
+  ROS_INFO_THROTTLE(2.0, "Detected traffic light with state: %d", best_light->state);
   last_traffic_light_msg_time_ = ros::Time::now();
   latest_traffic_light_state_ = boost::make_shared<communication::TrafficLight>(*best_light);
 }
 
+/**
+ * @brief Callback for odometry updates.
+ * @param msg The latest odometry message.
+ * This function stores the latest odometry as a PoseStamped (like in waypoint_publisher_node).
+ */
 void StateMachine::odometryCallback(const geometry_msgs::PoseStamped::ConstPtr& msg) {
   // Store the latest odometry as a PoseStamped (like in waypoint_publisher_node)
   latest_odometry_ = msg;
   ROS_DEBUG("Odometry received - Position: (%.2f, %.2f)", msg->pose.position.x, msg->pose.position.y);
 }
 
+/**
+ * @brief Callback for waypoint path updates.
+ * @param msg The latest waypoint path.
+ * This function stores the latest waypoint path and logs the number of poses.
+ */
 void StateMachine::waypointPathCallback(const nav_msgs::Path::ConstPtr& msg) {
   latest_waypoint_path_ = msg;
   ROS_DEBUG("Waypoint path received with %lu poses", msg->poses.size());
 }
 
+/**
+ * @brief Timer callback for state machine updates.
+ * This function checks if the latest traffic light message is stale and updates the state accordingly.
+ * It also calls the updateState() function to determine the next state.
+ */
 void StateMachine::stateTimerCallback(const ros::TimerEvent& event) {
   //reset traffic_light_state if no message received for a while
   if (latest_traffic_light_state_ &&
@@ -152,6 +167,10 @@ void StateMachine::stateTimerCallback(const ros::TimerEvent& event) {
   updateState();
 }
 
+/**
+ * @brief Update the state of the state machine based on current conditions.
+ * This function checks the current state and conditions to determine the next state.
+ */
 void StateMachine::updateState() {
   DrivingState new_state = current_state_;
 
@@ -193,7 +212,11 @@ void StateMachine::updateState() {
   }
 }
 
-// Helper to check for green light after stopped at red light
+/**
+ * @brief Helper to check if the traffic light is green after stopping at a red light.
+ * @return True if the traffic light is green, false otherwise.
+ * This function checks the latest traffic light state and returns true if it is green.
+ */
 bool StateMachine::isTrafficLightGreen() {
   if (!latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
     ROS_INFO_THROTTLE(2.0, "No explicit traffic light state available: don't proceed");
@@ -208,14 +231,30 @@ bool StateMachine::isTrafficLightGreen() {
   return true;
 }
 
+/**
+ * @brief Check if there are waypoints available for the state machine to follow.
+ * @return True if waypoints are available, false otherwise.
+ * This function checks if the latest waypoint path is valid and has poses.
+ */
 bool StateMachine::areWaypointsAvailable() {
   return latest_waypoint_path_ && !latest_waypoint_path_->poses.empty();
 }
 
+/**
+ * @brief Set the MoveBase action client for the state machine.
+ * @param client Pointer to the MoveBase action client.
+ * This function allows the state machine to use an external MoveBase action client for navigation goals.
+ */
 void StateMachine::setMoveBaseClient(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* client) {
   move_base_ac_ = client;
 }
 
+/**
+ * @brief Transition to a new state in the state machine.
+ * @param new_state The new state to transition to.
+ * This function handles the logic for transitioning between states, including starting the controller if needed,
+ * sending goals to move_base, and updating the planner mode.
+ */
 void StateMachine::transitionToState(DrivingState new_state) {
   ROS_INFO("State transition: %s -> %s", stateToString(current_state_).c_str(), stateToString(new_state).c_str());
 
@@ -270,6 +309,11 @@ void StateMachine::transitionToState(DrivingState new_state) {
   publishState(current_state_);
 }
 
+/**
+ * @brief Publish the current state of the state machine.
+ * @param state The current driving state to publish.
+ * This function publishes the current driving state as a message to the /driving_state topic.
+ */
 void StateMachine::publishState(DrivingState state) {
   communication::DrivingState driving_state_msg;
   driving_state_msg.state = static_cast<uint8_t>(state);
@@ -278,6 +322,10 @@ void StateMachine::publishState(DrivingState state) {
   driving_state_pub_.publish(driving_state_msg);
 }
 
+/**
+ * @brief Start the controller action client.
+ * This function sends a goal to the controller action client to start the controller.
+ */
 void StateMachine::startController() {
   communication::StartStopGoal goal;
   goal.start = true;
@@ -287,18 +335,14 @@ void StateMachine::startController() {
   ROS_INFO("StateMachine: Sent START to controller.");
 }
 
+/**
+ * @brief Send a goal to stop at a red traffic light.
+ * This function creates a stop goal in front of the detected red traffic light and sends it to move_base.
+ * If the move_base action client or required data is missing, it forces a stop instead.
+ */
 void StateMachine::sendStopAtRedLightGoal() {
   if (!move_base_ac_ || !latest_odometry_ || !latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-    std::string missing;
-    if (!move_base_ac_)
-      missing += "move_base_ac_ ";
-    if (!latest_odometry_)
-      missing += "odometry ";
-    if (!latest_traffic_light_state_)
-      missing += "traffic_light_state ";
-    else if (!latest_traffic_light_state_->detected)
-      missing += "traffic_light_detected ";
-    ROS_WARN_THROTTLE(2.0, "Cannot send stop-at-red-light goal: missing data: %s. Force stop !", missing.c_str());
+    ROS_WARN_THROTTLE(2.0, "Cannot send stop-at-red-light goal. Missing data: %s. Force stop !");
     forceStopCar();
     return;
   }
@@ -319,6 +363,12 @@ void StateMachine::sendStopAtRedLightGoal() {
                     goal.target_pose.pose.position.x, goal.target_pose.pose.position.y, traffic_light_distance);
 }
 
+/**
+ * @brief Create a stop goal in front of the detected red traffic light.
+ * @param traffic_light_distance The distance to the traffic light.
+ * @return A MoveBase goal to stop in front of the traffic light.
+ * This function computes the goal position based on the current odometry and traffic light distance.
+ */
 move_base_msgs::MoveBaseGoal StateMachine::createStopAtRedLightGoal(double traffic_light_distance) {
   // Get current pose
   const auto& ego_pose = latest_odometry_->pose;
@@ -343,18 +393,27 @@ move_base_msgs::MoveBaseGoal StateMachine::createStopAtRedLightGoal(double traff
   return goal;
 }
 
-void StateMachine::checkForEmergencyStop(){
-  if (!latest_traffic_light_state_ ) {
+/**
+ * @brief Check for emergency stop conditions.
+ * This function checks if the latest traffic light state is red and if the car is too close to the traffic light.
+ * If so, it forces a stop.
+ */
+void StateMachine::checkForEmergencyStop() {
+  if (!latest_traffic_light_state_) {
     return;
   }
   bool is_red = latest_traffic_light_state_->state == communication::TrafficLight::RED;
   double traffic_light_distance = latest_traffic_light_state_->distance;
-  
+
   if (is_red && traffic_light_distance < traffic_light_stop_distance_) {
     forceStopCar();
   }
 }
 
+/**
+ * @brief Force the car to stop immediately.
+ * This function cancels all goals in move_base and publishes a zero velocity command.
+ */
 void StateMachine::forceStopCar() {
   move_base_ac_->cancelAllGoals();
   geometry_msgs::Twist stop_twist;
@@ -363,21 +422,11 @@ void StateMachine::forceStopCar() {
   cmd_vel_pub_.publish(stop_twist);
 }
 
-std::string StateMachine::stateToString(DrivingState state) {
-  switch (state) {
-    case IDLE:
-      return "IDLE";
-    case FOLLOW_PATH:
-      return "FOLLOW_PATH";
-    case STOP_AT_TRAFFIC_LIGHT:
-      return "STOP_AT_TRAFFIC_LIGHT";
-    case ERROR:
-      return "ERROR";
-    default:
-      return "UNKNOWN";
-  }
-}
-
+/**
+ * @brief Check if the car needs to stop for a traffic light.
+ * @return True if the car needs to stop, false otherwise.
+ * This function checks the latest traffic light state and distance to determine if a stop is required.
+ */
 bool StateMachine::needToStopForTrafficLight() {
   // If within ignore duration after green transition, do not stop for red
   if (ros::Time::now() < ignore_red_until_) {
@@ -409,11 +458,30 @@ bool StateMachine::needToStopForTrafficLight() {
   return false;
 }
 
+/**
+ * @brief Convert the driving state enum to a string representation.
+ * @param state The driving state to convert.
+ * @return A string representation of the driving state.
+ */
+std::string StateMachine::stateToString(DrivingState state) {
+  switch (state) {
+    case IDLE:
+      return "IDLE";
+    case FOLLOW_PATH:
+      return "FOLLOW_PATH";
+    case STOP_AT_TRAFFIC_LIGHT:
+      return "STOP_AT_TRAFFIC_LIGHT";
+    case ERROR:
+      return "ERROR";
+    default:
+      return "UNKNOWN";
+  }
+}
+
 int main(int argc, char** argv) {
   ros::init(argc, argv, "state_machine");
   ros::NodeHandle nh;
 
-  // Create move_base action client and pass to StateMachine
   actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction> move_base_ac("move_base", true);
   ROS_INFO("Waiting for move_base action server...");
   move_base_ac.waitForServer();
