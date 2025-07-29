@@ -9,7 +9,7 @@
 #include <yaml-cpp/yaml.h>
 #include <fstream>
 
-// Constructor implementation
+// Constructor: initialize service and publisher
 PlannerModeHandler::PlannerModeHandler(ros::NodeHandle& nh) : nh_(nh) {
   mode_service_ = nh_.advertiseService("/planner/set_mode", &PlannerModeHandler::setModeCallback, this);
   mode_pub_ = nh_.advertise<std_msgs::String>("/planner/current_mode", 1, true);

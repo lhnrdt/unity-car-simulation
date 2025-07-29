@@ -66,25 +66,34 @@ class WaypointPublisherNode {
   void drivingStateCallback(const communication::DrivingState::ConstPtr& msg);
 
   // Core functions
+
+  // Load waypoints from the ROS parameter server
   std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHandle& nh);
+
+  // Move a pose toward the next waypoint to make sure its not in the corner itself
   geometry_msgs::PoseStamped movePoseTowardNext(const geometry_msgs::PoseStamped& pose,
                                                 const geometry_msgs::PoseStamped* next_pose);
+
+  // Send a waypoint to move_base and handle the response
   bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
                               const std::vector<geometry_msgs::PoseStamped>& waypoints,
                               const CostmapBounds& costmap_bounds, size_t waypoint_idx, bool& was_projected);
 
-  // Project a waypoint to the costmap border along prev_wp->out_of_bounds_wp
+  // Project a waypoint to the costmap border if it is out of bounds
   geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& prev_wp,
                                               const geometry_msgs::PoseStamped& out_of_bounds_wp,
                                               const CostmapBounds& bounds);
+
+  // Main loop for publishing waypoints
   void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
                               const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
                               CostmapBounds* costmap_bounds, CarPose* car_pose,
                               const communication::DrivingState* driving_state);
 
-  void publishMoveBaseGoal(const ros::Publisher& goal_pub, const geometry_msgs::PoseStamped& waypoint, int seq);
-  void publishNextWaypoint(const ros::Publisher& next_waypoint_pub, const geometry_msgs::PoseStamped& waypoint);
+  // Helper functions for publishing
   void publishFullPath(const ros::Publisher& path_pub, const std::vector<geometry_msgs::PoseStamped>& waypoints);
+  void publishNextWaypoint(const ros::Publisher& next_waypoint_pub, const geometry_msgs::PoseStamped& waypoint);
+  void publishMoveBaseGoal(const ros::Publisher& goal_pub, const geometry_msgs::PoseStamped& waypoint, int seq);
 
   // Helper to robustly cast XmlRpcValue to double
   inline double getXmlRpcNumberAsDouble(const XmlRpc::XmlRpcValue& value) {

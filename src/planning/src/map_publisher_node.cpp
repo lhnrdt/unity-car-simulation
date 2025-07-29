@@ -31,8 +31,8 @@ MapPublisherNode::MapPublisherNode(ros::NodeHandle& nh, ros::NodeHandle& pnh) {
   map_sub_ = nh.subscribe<nav_msgs::OccupancyGrid>(sub_topic, 1, &MapPublisherNode::mapCallback, this);
 }
 
-// Overlay incoming data and publish updated map
-void MapPublisherNode::mapCallback(const nav_msgs::OccupancyGridConstPtr& msg) {
+// Callback to process incoming map data and update the base map
+void MapPublisherNode::mapCallback(const nav_msgs::OccupancyGrid::ConstPtr& msg) {
   const auto& pinfo = msg->info;
   const auto& binfo = map_.info;
   int bw = binfo.width, bh = binfo.height;
@@ -40,6 +40,7 @@ void MapPublisherNode::mapCallback(const nav_msgs::OccupancyGridConstPtr& msg) {
   double ox = binfo.origin.position.x, oy = binfo.origin.position.y;
   double pr = pinfo.resolution;
   double px0 = pinfo.origin.position.x, py0 = pinfo.origin.position.y;
+  
   for (size_t i = 0; i < msg->data.size(); ++i) {
     int8_t v = msg->data[i];
     if (v < 0)

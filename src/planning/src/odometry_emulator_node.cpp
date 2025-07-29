@@ -37,6 +37,8 @@ void OdometryEmulatorNode::spin() {
     odom.header.stamp = ros::Time::now();
     odom.header.frame_id = parent_frame_;
     odom.child_frame_id = child_frame_;
+
+    // get the position and orientation directly from the transform
     odom.pose.pose.position.x = transform.getOrigin().x();
     odom.pose.pose.position.y = transform.getOrigin().y();
     odom.pose.pose.position.z = transform.getOrigin().z();
