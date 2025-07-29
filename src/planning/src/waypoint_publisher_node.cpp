@@ -33,9 +33,9 @@ WaypointPublisherNode::WaypointPublisherNode(const ros::NodeHandle& nh)
   ROS_INFO("Starting waypoint_publisher_node...");
 
   // Wait for move_base action server
-  ROS_INFO("Waiting for move_base action server...");
+  ROS_DEBUG("Waiting for move_base action server...");
   move_base_ac_.waitForServer();
-  ROS_INFO("Connected to move_base action server.");
+  ROS_DEBUG("Connected to move_base action server.");
 
   // Publisher for full path
   path_pub_ = nh_.advertise<nav_msgs::Path>("/waypoint_path", 1, true);

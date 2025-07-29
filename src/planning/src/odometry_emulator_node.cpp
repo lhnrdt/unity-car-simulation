@@ -12,11 +12,11 @@ OdometryEmulatorNode::OdometryEmulatorNode(const std::string& parent_frame, cons
 
 // Spin method: wait for transforms and publish odometry in a loop
 void OdometryEmulatorNode::spin() {
-  ROS_INFO("Waiting for valid time...");
+  ROS_DEBUG("Waiting for valid time...");
   while (ros::ok() && ros::Time::now().toSec() == 0.0) {
     ros::Duration(0.1).sleep();
   }
-  ROS_INFO("Valid time received. Waiting for transform from %s to %s...", parent_frame_.c_str(), child_frame_.c_str());
+  ROS_DEBUG("Valid time received. Waiting for transform from %s to %s...", parent_frame_.c_str(), child_frame_.c_str());
   try {
     tf_listener_.waitForTransform(parent_frame_, child_frame_, ros::Time(0), ros::Duration(5.0));
     ROS_INFO("Transform available. Starting odometry publishing.");
