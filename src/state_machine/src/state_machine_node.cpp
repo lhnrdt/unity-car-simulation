@@ -342,7 +342,7 @@ void StateMachine::startController() {
  */
 void StateMachine::sendStopAtRedLightGoal() {
   if (!move_base_ac_ || !latest_odometry_ || !latest_traffic_light_state_ || !latest_traffic_light_state_->detected) {
-    ROS_WARN_THROTTLE(2.0, "Cannot send stop-at-red-light goal. Missing data: %s. Force stop !");
+    ROS_WARN_THROTTLE(2.0, "Cannot send stop-at-red-light goal. Missing data! Force stop !");
     forceStopCar();
     return;
   }
