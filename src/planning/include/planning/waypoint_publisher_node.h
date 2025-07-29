@@ -92,7 +92,6 @@ class WaypointPublisherNode {
 
   // Helper functions for publishing
   void publishFullPath(const ros::Publisher& path_pub, const std::vector<geometry_msgs::PoseStamped>& waypoints);
-  void publishNextWaypoint(const ros::Publisher& next_waypoint_pub, const geometry_msgs::PoseStamped& waypoint);
   void publishMoveBaseGoal(const ros::Publisher& goal_pub, const geometry_msgs::PoseStamped& waypoint, int seq);
 
   // Helper to robustly cast XmlRpcValue to double

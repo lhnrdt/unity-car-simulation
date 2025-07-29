@@ -460,14 +460,6 @@ void WaypointPublisherNode::publishFullPath(const ros::Publisher& path_pub,
                                                                  << " poses (loop closed)");
 }
 
-// Publishes the next waypoint
-void WaypointPublisherNode::publishNextWaypoint(const ros::Publisher& next_waypoint_pub,
-                                                const geometry_msgs::PoseStamped& waypoint) {
-  geometry_msgs::PoseStamped wp = waypoint;
-  wp.header.stamp = ros::Time::now();
-  next_waypoint_pub.publish(wp);
-}
-
 // Publishes a MoveBaseActionGoal for the given waypoint
 void WaypointPublisherNode::publishMoveBaseGoal(const ros::Publisher& goal_pub,
                                                 const geometry_msgs::PoseStamped& waypoint, int seq) {
