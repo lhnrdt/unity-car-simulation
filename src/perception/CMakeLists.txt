@@ -53,12 +53,12 @@ include_directories(
 )
 # Perception core library (shared by multiple nodes)
 add_library(${PROJECT_NAME}_core
-  src/SegmentationDetector.cpp
-  src/DepthImageDetector.cpp
-  src/TrafficLightImageClassifier.cpp
-  src/CameraInfoManager.cpp
-  src/CarDetectorCore.cpp
-  src/ImageToWorldProjector.cpp
+  src/segmentation_detector.cpp
+  src/depth_image_detector.cpp
+  src/traffic_light_image_classifier.cpp
+  src/camera_info_manager.cpp
+  src/car_detector_core.cpp
+  src/image_to_world_projector.cpp
 )
 target_include_directories(${PROJECT_NAME}_core PUBLIC include)
 target_link_libraries(${PROJECT_NAME}_core
@@ -74,20 +74,10 @@ target_link_libraries(traffic_light_detector_node
   ${OpenCV_LIBRARIES}
 )
 
-# Build traffic light detector
-#add_executable(traffic_light_detector src/traffic_light_detector.cpp)
-#target_link_libraries(traffic_light_detector ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 
 # Build car detection node
 add_executable(car_detection src/car_detection.cpp)
 target_link_libraries(car_detection
-  ${PROJECT_NAME}_core
-  ${catkin_LIBRARIES}
-  ${OpenCV_LIBRARIES}
-)
-
-add_executable(unified_traffic_light_detector src/unified_traffic_light_detector.cpp)
-target_link_libraries(unified_traffic_light_detector
   ${PROJECT_NAME}_core
   ${catkin_LIBRARIES}
   ${OpenCV_LIBRARIES}

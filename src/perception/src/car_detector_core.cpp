@@ -1,20 +1,18 @@
-#include "perception/CarDetectorCore.h"
+#include "perception/car_detector_core.h"
+#include <limits>  
+#include <sstream>
 #include <cv_bridge/cv_bridge.h>
 #include <sensor_msgs/image_encodings.h>
 #include <std_msgs/Float64.h>
-#include <geometry_msgs/PolygonStamped.h>
-#include <limits>
-#include <sstream>
-#include "perception/Config.h"
-#include "communication/Cars.h"
-#include "communication/Car.h"
 #include <geometry_msgs/Point.h>
 #include <geometry_msgs/PolygonStamped.h>
-#include <visualization_msgs/Marker.h>
-#include "perception/ImageToWorldProjector.h"
+#include "perception/config.h"
+#include "communication/Cars.h"
+#include "communication/Car.h"
+#include "perception/image_to_world_projector.h"
 
 namespace perception {
-namespace carDetection {
+namespace car_detection {
 
 CarDetectorCore::CarDetectorCore(const perception::traffic_light::Config& cfg, const ros::NodeHandle& nh)
     : nh_(nh), it_(nh), cfg_(cfg), tf_buffer_(), tf_listener_(tf_buffer_) {
@@ -22,9 +20,8 @@ CarDetectorCore::CarDetectorCore(const perception::traffic_light::Config& cfg, c
     semantic_sub_ = it_.subscribe(cfg.semantic_topic, 1, &CarDetectorCore::semanticCallback, this);
     rgb_sub_ = it_.subscribe(cfg.rgb_left_topic, 1, &CarDetectorCore::rgbCallback, this);
     depth_sub_ = it_.subscribe(cfg.depth_topic, 1, &CarDetectorCore::depthCallback, this);
-    debug_image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/carDetection/image", 1);
+    debug_image_pub_ = nh_.advertise<sensor_msgs::Image>("/perception/car_detection/image", 1);
     cars_pub_ = nh_.advertise<communication::Cars>("/perception/cars", 1);
-    marker_pub_ = nh_.advertise<visualization_msgs::Marker>("/perception/carDetection/marker", 1);
 }
 
 void CarDetectorCore::semanticCallback(const sensor_msgs::ImageConstPtr& msg) {
@@ -57,8 +54,8 @@ void CarDetectorCore::depthCallback(const sensor_msgs::ImageConstPtr& msg) {
     }
 }
 
-// Move compute_distance as a private static method in CarDetectorCore
-float CarDetectorCore::compute_distance(const cv::Rect& bbox, const cv::Mat& depth_img, float min_distance, float max_distance) {
+// Move computeDistance as a private static method in CarDetectorCore
+float CarDetectorCore::computeDistance(const cv::Rect& bbox, const cv::Mat& depth_img, float min_distance, float max_distance) {
     if (depth_img.empty())
         return -1.0f;
     cv::Point center(bbox.x + bbox.width/2, bbox.y + bbox.height/2);
@@ -97,7 +94,7 @@ std::vector<CarDetectionResult> CarDetectorCore::findCarsRegion(const cv::Mat& s
         bbox.y = static_cast<int>(bbox_sem.y * scale_y);
         bbox.width = static_cast<int>(bbox_sem.width * scale_x);
         bbox.height = static_cast<int>(bbox_sem.height * scale_y);
-        float car_distance = CarDetectorCore::compute_distance(bbox, depth, cfg_.min_distance, cfg_.max_distance);
+        float car_distance = CarDetectorCore::computeDistance(bbox, depth, cfg_.min_distance, cfg_.max_distance);
         if (car_distance > 0.0f) {
             results.push_back({bbox, car_distance});
         }
@@ -134,10 +131,6 @@ void CarDetectorCore::processDetection() {
     }
 
     communication::Cars cars_msg;
-    const float fx = 240.0f; // Replace with your actual camera fx
-    const float fy = 240.0f; // Replace with your actual camera fy
-    const float cx_intr = 320.0f; // Or your actual cx
-    const float cy_intr = 240.0f; // Or your actual cy
     for (const auto& car : cars) {
         communication::Car car_msg;
         car_msg.isObstacle = true;
@@ -162,5 +155,5 @@ void CarDetectorCore::processDetection() {
     cars_pub_.publish(cars_msg);
 }
 
-} // namespace carDetection
+} // namespace car_detection
 } // namespace perception 

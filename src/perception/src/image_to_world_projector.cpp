@@ -1,7 +1,9 @@
-#include "perception/ImageToWorldProjector.h"
-#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include "perception/image_to_world_projector.h"
+#include <string> 
 #include <opencv2/core.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
 #include <geometry_msgs/Point32.h>
+
 
 namespace perception {
 
@@ -9,8 +11,8 @@ ImageToWorldProjector::ImageToWorldProjector() {}
 
 geometry_msgs::Point ImageToWorldProjector::projectToCameraFrame(int u, int v, float depth) const {
     geometry_msgs::Point pt;
-    pt.x = (u - fx_) * depth / fx_;
-    pt.y = (v - cy_) * depth / fy_;
+    pt.x = (u - kCx) * depth / kFx;
+    pt.y = (v - kCy) * depth / kFy;
     pt.z = depth;
     return pt;
 }

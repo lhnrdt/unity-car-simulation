@@ -1,18 +1,18 @@
 #pragma once
-#include <ros/ros.h>
+#include <vector>                           
+#include <opencv2/opencv.hpp>             
+#include <ros/ros.h>                      
 #include <image_transport/image_transport.h>
 #include <sensor_msgs/Image.h>
-#include <opencv2/opencv.hpp>
-#include <vector>
-#include "perception/Config.h"
-#include "communication/Cars.h"
 #include <tf2_ros/transform_listener.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include "perception/config.h"         
+#include "communication/Cars.h"
 
 
 namespace perception {
-namespace carDetection {
-struct CarDetectionResult {
+namespace car_detection {
+struct CarDetectionResult  {
     cv::Rect bbox;
     float depth; // in meters
 };
@@ -24,7 +24,7 @@ public:
     void rgbCallback(const sensor_msgs::ImageConstPtr& msg);
     void depthCallback(const sensor_msgs::ImageConstPtr& msg);
     void processDetection();
-    std::vector<CarDetectionResult> findCarsRegion(const cv::Mat& semantic, const cv::Mat& depth);
+    std::vector<CarDetectionResult > findCarsRegion(const cv::Mat& semantic, const cv::Mat& depth);
     // Optionally: add publisher methods for debug/visualization
 
 private:
@@ -49,10 +49,10 @@ private:
     bool new_car_detected_ = false;
     float area_change_threshold_;
     perception::traffic_light::Config cfg_;
-    static float compute_distance(const cv::Rect& bbox, const cv::Mat& depth_img, float min_distance, float max_distance);
+    static float computeDistance(const cv::Rect& bbox, const cv::Mat& depth_img, float min_distance, float max_distance);
     tf2_ros::Buffer tf_buffer_;
     tf2_ros::TransformListener tf_listener_;
 };
 
-} // namespace carDetection
+} // namespace car_detection
 } // namespace perception 

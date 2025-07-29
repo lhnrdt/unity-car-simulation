@@ -1,8 +1,9 @@
+#pragma once
 #include <ros/ros.h>
 #include <sensor_msgs/CameraInfo.h>
 #include <Eigen/Dense>
 #include "image_transport/image_transport.h"
-#include "perception/Config.h"
+#include "perception/config.h"
 
 namespace perception {
 namespace traffic_light {
@@ -18,19 +19,19 @@ class CameraInfoManager {
   bool ready() const;
 
   /// Accessors for the intrinsic matrices (3×3).
-  const Eigen::Matrix3f& depth_matrix() const;
-  const Eigen::Matrix3f& left_matrix() const;
-  const Eigen::Matrix3f& right_matrix() const;
+  const Eigen::Matrix3f& depthMatrix() const;
+  const Eigen::Matrix3f& leftMatrix() const;
+  const Eigen::Matrix3f& rightMatrix() const;
 
  private:
-  void depth_callback(const sensor_msgs::CameraInfoConstPtr& msg);
-  void left_callback(const sensor_msgs::CameraInfoConstPtr& msg);
-  void right_callback(const sensor_msgs::CameraInfoConstPtr& msg);
+  void depthCallback(const sensor_msgs::CameraInfoConstPtr& msg);
+  void leftCallback(const sensor_msgs::CameraInfoConstPtr& msg);
+  void rightCallback(const sensor_msgs::CameraInfoConstPtr& msg);
 
   /// Internal: process a CameraInfo message into a matrix, set flag, and warn once.
-  void process_camera_info(const sensor_msgs::CameraInfoConstPtr& msg, Eigen::Matrix3f& mat, bool& ok_flag);
+  void processCameraInfo(const sensor_msgs::CameraInfoConstPtr& msg, Eigen::Matrix3f& mat, bool& ok_flag);
   /// Internal: warn once if matrices differ.
-  void warn_once();
+  void warnOnce();
 
   // ...existing code...
   ros::Subscriber depth_sub_, left_sub_, right_sub_;
