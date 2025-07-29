@@ -58,20 +58,10 @@ sudo apt install ros-noetic-tf2
 sudo apt install ros-noetic-tf2-ros
 sudo apt install ros-noetic-tf2-geometry-msgs
 
-# Message Filters (for synchronized image processing)
-sudo apt install ros-noetic-message-filters
-
-# Nodelet and Depth Processing
-sudo apt install ros-noetic-nodelet
-sudo apt install ros-noetic-depth-image-proc
-
 # Octomap packages
 sudo apt install ros-noetic-octomap-msgs
 sudo apt install ros-noetic-octomap-server
 sudo apt install ros-noetic-octomap-rviz-plugins
-
-# Visualization
-sudo apt install ros-noetic-visualization-msgs
 ```
 
 ### Custom Dependencies

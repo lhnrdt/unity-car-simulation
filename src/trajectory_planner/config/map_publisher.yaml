@@ -1,9 +1,0 @@
-frame_id: world
-resolution: 0.8
-width: 500
-height: 200
-origin_x: -150.0
-origin_y: -75.0
-origin_z: 0.0
-publish_topic: /fixed_map
-subscribe_topic: /projected_map

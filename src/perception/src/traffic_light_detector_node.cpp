@@ -1,10 +1,9 @@
-// perception_node.cpp
 // This is the entrypoint for the unified traffic light detector node.
 
 #include <ros/ros.h>
-#include "perception/Config.h"
-#include "perception/DepthImageDetector.h"
-#include "perception/SegmentationDetector.h"
+#include "perception/config.h"
+#include "perception/depth_image_detector.h"
+#include "perception/segmentation_detector.h"
 
 using namespace perception::traffic_light;
 

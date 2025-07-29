@@ -9,7 +9,7 @@ class DepthZeroTo255:
     def __init__(self):
         self.bridge = CvBridge()
         self.sub = rospy.Subscriber("/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw", Image, self.callback, queue_size=1)
-        self.pub = rospy.Publisher("/perception/carDetection/image_raw", Image, queue_size=1)
+        self.pub = rospy.Publisher("/perception/car_detection/image_raw", Image, queue_size=1)
 
     def callback(self, msg):
         img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")

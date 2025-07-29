@@ -1,0 +1,43 @@
+local_costmap:
+  global_frame: world
+  robot_base_frame: OurCar/INS
+  update_frequency: 10.0
+  publish_frequency: 10.0
+
+  # Tolerance for transform lookups in seconds
+  transform_tolerance: 1.0
+
+  # Costmap should move with the robot
+  rolling_window: true
+  width: 30.0
+  height: 30.0
+  resolution: 1.0 # meters per pixel
+
+  # Robot footprint to be consired for local planning/costmap
+  footprint_padding: 0.0
+  robot_radius: .1 # simple circle with radius in m
+
+  # Costmap Composition
+  plugins:
+    # just add obstacles from laser scan
+    - { name: obstacle_layer, type: "costmap_2d::ObstacleLayer" }
+  static_layer:
+    map_topic: /projected_map
+    subscribe_to_updates: true
+
+  obstacle_layer:
+    observation_sources: slice_scan
+    slice_scan:
+      data_type: LaserScan
+      topic: /slice_scan
+      marking: true
+      clearing: true
+      obstacle_range: 20.0
+      raytrace_range: 20.0
+
+      # Performance optimizations
+      clear_on_max_scan: false # Don't clear on max range readings
+      mark_threshold: 0 # Mark obstacles immediately
+      clear_threshold: 0 # Clear free space immediately
+      combination_method: 0 # Overwrite existing obstacles
+

@@ -1,0 +1,9 @@
+base_global_planner: global_planner/GlobalPlanner
+base_local_planner: teb_local_planner/TebLocalPlannerROS
+
+# Controller
+controller_frequency: 10 # Hz
+planner_frequency: 1.0 #
+
+# Disable recovery behaviors
+recovery_behavior_enabled: false
