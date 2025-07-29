@@ -1,3 +1,4 @@
+
 // Publishes the next waypoint as a geometry_msgs/PoseStamped for navigation
 #include <XmlRpcValue.h>
 #include <actionlib/client/simple_action_client.h>
@@ -9,24 +10,99 @@
 #include <move_base_msgs/MoveBaseActionGoal.h>
 #include <nav_msgs/OccupancyGrid.h>
 #include <nav_msgs/Path.h>
+#include <planning/waypoint_publisher_node.h>
 #include <ros/ros.h>
-#include <trajectory_planner/waypoint_publisher.h>
 #include <sstream>
 
-static std::string g_frame_id;
-static double g_move_factor;
-static double g_border_margin;
-static double g_goal_timeout;
-static double g_publish_rate;
-// Globals for dynamic goal switching
-static actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>* g_move_client = nullptr;
-static std::vector<geometry_msgs::PoseStamped>* g_waypoints_ptr = nullptr;
-static size_t g_current_wp_idx = 0;
-static bool g_wp_projected_flag = false;
-static geometry_msgs::PoseStamped g_moved_wp_global;
+// Constructor: initialize all ROS interfaces and load waypoints
+WaypointPublisherNode::WaypointPublisherNode(const ros::NodeHandle& nh)
+    : nh_(nh),
+      pnh_("~"),
+      frame_id_("world"),
+      move_factor_(0.2),
+      border_margin_(1.0),
+      goal_timeout_(60.0),
+      publish_rate_(1.0),
+      move_base_ac_("move_base", true) {
+  // Load configurable parameters
+  pnh_.param<std::string>("frame_id", frame_id_, "world");
+  pnh_.param<double>("move_factor", move_factor_, 0.2);
+  pnh_.param<double>("border_margin", border_margin_, 1.0);
+  pnh_.param<double>("goal_timeout", goal_timeout_, 60.0);
+  pnh_.param<double>("publish_rate", publish_rate_, 1.0);
+  ROS_INFO("Starting waypoint_publisher_node...");
+
+  // Wait for move_base action server
+  ROS_DEBUG("Waiting for move_base action server...");
+  move_base_ac_.waitForServer();
+  ROS_DEBUG("Connected to move_base action server.");
+
+  // Publisher for full path
+  path_pub_ = nh_.advertise<nav_msgs::Path>("/waypoint_path", 1, true);
+  // Subscribers: topic, queue size, callback
+  car_pose_sub_ = nh_.subscribe<geometry_msgs::PoseStamped>("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1,
+                                                            &WaypointPublisherNode::carPoseCallback, this);
+  costmap_sub_ = nh_.subscribe<nav_msgs::OccupancyGrid>("/move_base/global_costmap/costmap", 1,
+                                                        &WaypointPublisherNode::costmapCallback, this);
+  driving_state_sub_ = nh_.subscribe<communication::DrivingState>("/driving_state", 1,
+                                                                  &WaypointPublisherNode::drivingStateCallback, this);
+
+  // Load waypoints from server
+  waypoints_ = loadWaypointsFromParam(nh_);
+}
+
+// Start the waypoint publishing loop
+void WaypointPublisherNode::run() {
+  WaypointPublisherNode::waypointPublishingLoop(move_base_ac_, waypoints_, path_pub_, &costmap_bounds_, &car_pose_,
+                                                &driving_state_);
+}
+
+// Remove duplicated struct definitions now in header
+
+void WaypointPublisherNode::carPoseCallback(const geometry_msgs::PoseStamped::ConstPtr& msg) {
+  car_pose_.pose = *msg;
+  car_pose_.valid = true;
+}
+
+void WaypointPublisherNode::moveBaseStatusCallback(const actionlib_msgs::GoalStatusArray::ConstPtr& msg,
+                                                   GoalStatusTracker* tracker) {
+  ROS_DEBUG_STREAM("Received move_base status update with " << msg->status_list.size() << " statuses.");
+  for (const auto& status : msg->status_list) {
+    // status.status == 3 means SUCCEEDED
+    int goal_seq = -1;
+    try {
+      goal_seq = std::stoi(status.goal_id.id);
+    } catch (...) {
+      continue;
+    }
+    ROS_DEBUG_STREAM("Status for goal " << goal_seq << ": status code " << (int)status.status);
+    if (status.status == 3 && goal_seq > tracker->last_achieved_seq) {
+      tracker->last_achieved_seq = goal_seq;
+      ROS_DEBUG_STREAM("Goal " << goal_seq << " reached by move_base.");
+    }
+  }
+}
+
+void WaypointPublisherNode::costmapCallback(const nav_msgs::OccupancyGrid::ConstPtr& msg) {
+  double origin_x = msg->info.origin.position.x;
+  double origin_y = msg->info.origin.position.y;
+  double width = msg->info.width * msg->info.resolution;
+  double height = msg->info.height * msg->info.resolution;
+  costmap_bounds_.min_x = origin_x;
+  costmap_bounds_.max_x = origin_x + width;
+  costmap_bounds_.min_y = origin_y;
+  costmap_bounds_.max_y = origin_y + height;
+  costmap_bounds_.valid = true;
+  ROS_DEBUG_STREAM("Costmap bounds updated: x=[" << costmap_bounds_.min_x << ", " << costmap_bounds_.max_x << "] y=["
+                                                 << costmap_bounds_.min_y << ", " << costmap_bounds_.max_y << "]");
+}
+
+void WaypointPublisherNode::drivingStateCallback(const communication::DrivingState::ConstPtr& msg) {
+  driving_state_ = *msg;
+}
 
 // Loads waypoints from the ROS parameter server
-std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHandle& nh) {
+std::vector<geometry_msgs::PoseStamped> WaypointPublisherNode::loadWaypointsFromParam(const ros::NodeHandle& nh) {
   std::vector<geometry_msgs::PoseStamped> waypoints;
   XmlRpc::XmlRpcValue raw_wp, raw_order;
   ROS_INFO("Loading waypoints from ROS parameter server...");
@@ -64,7 +140,7 @@ std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHa
             yaw = std::atan2(y - it_prev->second.second, x - it_prev->second.first);
           }
           geometry_msgs::PoseStamped pose;
-          pose.header.frame_id = g_frame_id;
+          pose.header.frame_id = frame_id_;
           pose.header.stamp = ros::Time::now();
           pose.pose.position.x = x;
           pose.pose.position.y = y;
@@ -94,7 +170,7 @@ std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHa
         }
       }
       geometry_msgs::PoseStamped pose;
-      pose.header.frame_id = g_frame_id;
+      pose.header.frame_id = frame_id_;
       pose.header.stamp = ros::Time::now();
       pose.pose.position.x = x;
       pose.pose.position.y = y;
@@ -140,7 +216,7 @@ std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHa
       }
     }
     geometry_msgs::PoseStamped waypoint_pose;
-    waypoint_pose.header.frame_id = g_frame_id;
+    waypoint_pose.header.frame_id = frame_id_;
     waypoint_pose.header.stamp = ros::Time::now();
     waypoint_pose.pose.position.x = waypoint_x;
     waypoint_pose.pose.position.y = waypoint_y;
@@ -153,92 +229,89 @@ std::vector<geometry_msgs::PoseStamped> loadWaypointsFromParam(const ros::NodeHa
   return waypoints;
 }
 
-// Remove duplicated struct definitions now in header
-
-void carPoseCallback(const geometry_msgs::PoseStamped::ConstPtr& msg, CarPose* car_pose) {
-  car_pose->pose = *msg;
-  car_pose->valid = true;
+// Helper: Move a pose 10% of the way toward the next waypoint
+geometry_msgs::PoseStamped WaypointPublisherNode::movePoseTowardNext(const geometry_msgs::PoseStamped& pose,
+                                                                     const geometry_msgs::PoseStamped* next_pose) {
+  // Factor to move toward next loaded from move_factor_
+  if (!next_pose)
+    return pose;
+  geometry_msgs::PoseStamped moved = pose;
+  double dx = next_pose->pose.position.x - pose.pose.position.x;
+  double dy = next_pose->pose.position.y - pose.pose.position.y;
+  moved.pose.position.x += move_factor_ * dx;
+  moved.pose.position.y += move_factor_ * dy;
+  return moved;
 }
 
-// Publishes the full route as a nav_msgs::Path
-void publishFullPath(const ros::Publisher& path_pub, const std::vector<geometry_msgs::PoseStamped>& waypoints) {
-  nav_msgs::Path full_path_msg;
-  full_path_msg.header.frame_id = g_frame_id;
-  full_path_msg.header.stamp = ros::Time::now();
-  full_path_msg.poses = waypoints;
-  path_pub.publish(full_path_msg);
-  ROS_INFO_STREAM("Published full route as nav_msgs::Path with " << full_path_msg.poses.size()
-                                                                 << " poses (loop closed)");
-}
+// Helper: Send a single waypoint to move_base, handling projection, forward movement, and logging
+bool WaypointPublisherNode::sendWaypointToMoveBase(
+    actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
+    const std::vector<geometry_msgs::PoseStamped>& waypoints, const CostmapBounds& costmap_bounds, size_t waypoint_idx,
+    bool& was_projected) {
+  // Original waypoint and next pointer
+  const auto& original_wp = waypoints[waypoint_idx];
+  const geometry_msgs::PoseStamped* next_wp =
+      (waypoint_idx + 1 < waypoints.size()) ? &waypoints[waypoint_idx + 1] : nullptr;
 
-// Publishes the next waypoint
-void publishNextWaypoint(const ros::Publisher& next_waypoint_pub, const geometry_msgs::PoseStamped& waypoint) {
-  geometry_msgs::PoseStamped wp = waypoint;
-  wp.header.stamp = ros::Time::now();
-  next_waypoint_pub.publish(wp);
-}
+  // Move toward next waypoint
+  auto moved_wp = movePoseTowardNext(original_wp, next_wp);
+  geometry_msgs::PoseStamped target_wp;
+  was_projected = false;
 
-// Publishes a MoveBaseActionGoal for the given waypoint
-void publishMoveBaseGoal(const ros::Publisher& goal_pub, const geometry_msgs::PoseStamped& waypoint, int seq) {
-  move_base_msgs::MoveBaseActionGoal goal_msg;
-  goal_msg.header.stamp = ros::Time::now();
-  goal_msg.header.frame_id = waypoint.header.frame_id;
-  goal_msg.goal_id.stamp = ros::Time::now();
-  goal_msg.goal_id.id = std::to_string(seq);
-  goal_msg.goal.target_pose = waypoint;
-  goal_pub.publish(goal_msg);
-  ROS_INFO_STREAM("Published MoveBase goal " << seq << ": x=" << waypoint.pose.position.x
-                                             << ", y=" << waypoint.pose.position.y
-                                             << ", yaw=" << tf::getYaw(waypoint.pose.orientation));
-}
-
-void moveBaseStatusCallback(const actionlib_msgs::GoalStatusArray::ConstPtr& msg, GoalStatusTracker* tracker) {
-  ROS_DEBUG_STREAM("Received move_base status update with " << msg->status_list.size() << " statuses.");
-  for (const auto& status : msg->status_list) {
-    // status.status == 3 means SUCCEEDED
-    int goal_seq = -1;
-    try {
-      goal_seq = std::stoi(status.goal_id.id);
-    } catch (...) {
-      continue;
-    }
-    ROS_DEBUG_STREAM("Status for goal " << goal_seq << ": status code " << (int)status.status);
-    if (status.status == 3 && goal_seq > tracker->last_achieved_seq) {
-      tracker->last_achieved_seq = goal_seq;
-      ROS_DEBUG_STREAM("Goal " << goal_seq << " reached by move_base.");
-    }
+  if (isWaypointInCostmap(moved_wp, costmap_bounds)) {
+    target_wp = moved_wp;
+    ROS_DEBUG_STREAM("Using moved waypoint for idx " << waypoint_idx << " at (" << target_wp.pose.position.x << ", "
+                                                     << target_wp.pose.position.y << ")");
+  } else {
+    // Use previous waypoint or original for projection
+    const auto& prev_wp = (waypoint_idx > 0 ? waypoints[waypoint_idx - 1] : original_wp);
+    auto proj_wp = projectToCostmap(prev_wp, original_wp, costmap_bounds);
+    target_wp = proj_wp;
+    was_projected = true;
+    ROS_DEBUG_STREAM("Projected waypoint for idx " << waypoint_idx << " to (" << target_wp.pose.position.x << ", "
+                                                   << target_wp.pose.position.y << ")");
   }
-}
+  // Send initial goal
+  target_wp.header.frame_id = frame_id_;
+  target_wp.header.stamp = ros::Time::now();
+  move_base_msgs::MoveBaseGoal goal;
+  goal.target_pose = target_wp;
 
-void costmapCallback(const nav_msgs::OccupancyGrid::ConstPtr& msg, CostmapBounds* bounds) {
-  double origin_x = msg->info.origin.position.x;
-  double origin_y = msg->info.origin.position.y;
-  double width = msg->info.width * msg->info.resolution;
-  double height = msg->info.height * msg->info.resolution;
-  bounds->min_x = origin_x;
-  bounds->max_x = origin_x + width;
-  bounds->min_y = origin_y;
-  bounds->max_y = origin_y + height;
-  bounds->valid = true;
-  ROS_DEBUG_STREAM("Costmap bounds updated: x=[" << bounds->min_x << ", " << bounds->max_x << "] y=[" << bounds->min_y
-                                                 << ", " << bounds->max_y << "]");
-  // If we have a projected subgoal and moved_wp enters costmap, switch goal
-  if (g_wp_projected_flag && isWaypointInCostmap(g_moved_wp_global, *bounds) && g_move_client) {
-    ROS_DEBUG_STREAM("Moved waypoint now in bounds for idx " << g_current_wp_idx << ", switching goal");
-    g_move_client->cancelGoal();
-    // Send moved_wp_global as new goal
-    move_base_msgs::MoveBaseGoal mk;
-    g_moved_wp_global.header.stamp = ros::Time::now();
-    mk.target_pose = g_moved_wp_global;
-    g_move_client->sendGoal(mk);
-    g_wp_projected_flag = false;
+  // Register for costmap-based switching
+
+  move_base_ac.sendGoal(goal);
+
+  // Wait for final result with periodic spin to handle costmapCallback
+  ros::Rate wait_rate(10);
+  ros::Time start_time = ros::Time::now();
+  while (ros::ok() && (ros::Time::now() - start_time).toSec() < goal_timeout_) {
+    ros::spinOnce();
+    // If we projected and have now switched to moved waypoint, finish early
+    if (was_projected && !was_projected) {
+      ROS_INFO_STREAM("Switched to moved waypoint for idx " << waypoint_idx << ", continuing");
+      was_projected = false;
+      return true;
+    }
+    if (move_base_ac.getState() == actionlib::SimpleClientGoalState::SUCCEEDED) {
+      ROS_INFO_STREAM("Reached waypoint " << waypoint_idx);
+      return true;
+    }
+    if (move_base_ac.getState().isDone()) {
+      ROS_WARN_STREAM("Failed to reach waypoint " << waypoint_idx << ": " << move_base_ac.getState().toString());
+      return false;
+    }
+    wait_rate.sleep();
   }
+  // Timeout reached
+  ROS_WARN_STREAM("Timeout reaching waypoint " << waypoint_idx);
+  return false;
 }
 
 // Project a waypoint to the costmap border along the line from the previous waypoint, then place it 1m inside the border facing the next (real) waypoint
-geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& prev_wp,
-                                            const geometry_msgs::PoseStamped& out_of_bounds_wp,
-                                            const CostmapBounds& bounds) {
+geometry_msgs::PoseStamped WaypointPublisherNode::projectToCostmap(const geometry_msgs::PoseStamped& prev_wp,
+                                                                   const geometry_msgs::PoseStamped& out_of_bounds_wp,
+                                                                   const CostmapBounds& bounds) {
+
   // border margin inside costmap loaded via g_border_margin
 
   // Line: prev_wp -> out_of_bounds_wp
@@ -300,8 +373,8 @@ geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& pr
   double norm = std::hypot(border_to_prev_dx, border_to_prev_dy);
   double inside_x = proj_x, inside_y = proj_y;
   if (norm > 1e-6) {
-    inside_x = proj_x + g_border_margin * border_to_prev_dx / norm;
-    inside_y = proj_y + g_border_margin * border_to_prev_dy / norm;
+    inside_x = proj_x + border_margin_ * border_to_prev_dx / norm;
+    inside_y = proj_y + border_margin_ * border_to_prev_dy / norm;
   }
   geometry_msgs::PoseStamped projected = out_of_bounds_wp;
   projected.pose.position.x = inside_x;
@@ -312,91 +385,11 @@ geometry_msgs::PoseStamped projectToCostmap(const geometry_msgs::PoseStamped& pr
   return projected;
 }
 
-// Helper: Move a pose 10% of the way toward the next waypoint
-geometry_msgs::PoseStamped movePoseTowardNext(const geometry_msgs::PoseStamped& pose,
-                                              const geometry_msgs::PoseStamped* next_pose) {
-  // Factor to move toward next loaded from g_move_factor
-  if (!next_pose)
-    return pose;
-  geometry_msgs::PoseStamped moved = pose;
-  double dx = next_pose->pose.position.x - pose.pose.position.x;
-  double dy = next_pose->pose.position.y - pose.pose.position.y;
-  moved.pose.position.x += g_move_factor * dx;
-  moved.pose.position.y += g_move_factor * dy;
-  return moved;
-}
-
-// Helper: Send a single waypoint to move_base, handling projection, forward movement, and logging
-bool sendWaypointToMoveBase(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
-                            const std::vector<geometry_msgs::PoseStamped>& waypoints,
-                            const CostmapBounds& costmap_bounds, size_t waypoint_idx, bool& was_projected) {
-  // Original waypoint and next pointer
-  const auto& original_wp = waypoints[waypoint_idx];
-  const geometry_msgs::PoseStamped* next_wp =
-      (waypoint_idx + 1 < waypoints.size()) ? &waypoints[waypoint_idx + 1] : nullptr;
-
-  // Move toward next waypoint
-  auto moved_wp = movePoseTowardNext(original_wp, next_wp);
-  geometry_msgs::PoseStamped target_wp;
-  was_projected = false;
-
-  if (isWaypointInCostmap(moved_wp, costmap_bounds)) {
-    target_wp = moved_wp;
-    ROS_DEBUG_STREAM("Using moved waypoint for idx " << waypoint_idx << " at (" << target_wp.pose.position.x << ", "
-                                                     << target_wp.pose.position.y << ")");
-  } else {
-    // Use previous waypoint or original for projection
-    const auto& prev_wp = (waypoint_idx > 0 ? waypoints[waypoint_idx - 1] : original_wp);
-    auto proj_wp = projectToCostmap(prev_wp, original_wp, costmap_bounds);
-    target_wp = proj_wp;
-    was_projected = true;
-    ROS_DEBUG_STREAM("Projected waypoint for idx " << waypoint_idx << " to (" << target_wp.pose.position.x << ", "
-                                                   << target_wp.pose.position.y << ")");
-  }
-  // Send initial goal
-  target_wp.header.frame_id = g_frame_id;
-  target_wp.header.stamp = ros::Time::now();
-  move_base_msgs::MoveBaseGoal goal;
-  goal.target_pose = target_wp;
-
-  // Register for costmap-based switching
-  g_current_wp_idx = waypoint_idx;
-  g_move_client = &move_base_ac;
-  g_moved_wp_global = moved_wp;
-  g_wp_projected_flag = was_projected;
-  move_base_ac.sendGoal(goal);
-
-  // Wait for final result with periodic spin to handle costmapCallback
-  ros::Rate wait_rate(10);
-  ros::Time start_time = ros::Time::now();
-  while (ros::ok() && (ros::Time::now() - start_time).toSec() < g_goal_timeout) {
-    ros::spinOnce();
-    // If we projected and have now switched to moved waypoint, finish early
-    if (was_projected && !g_wp_projected_flag) {
-      ROS_INFO_STREAM("Switched to moved waypoint for idx " << waypoint_idx << ", continuing");
-      was_projected = false;
-      return true;
-    }
-    if (move_base_ac.getState() == actionlib::SimpleClientGoalState::SUCCEEDED) {
-      ROS_INFO_STREAM("Reached waypoint " << waypoint_idx);
-      return true;
-    }
-    if (move_base_ac.getState().isDone()) {
-      ROS_WARN_STREAM("Failed to reach waypoint " << waypoint_idx << ": " << move_base_ac.getState().toString());
-      return false;
-    }
-    wait_rate.sleep();
-  }
-  // Timeout reached
-  ROS_WARN_STREAM("Timeout reaching waypoint " << waypoint_idx);
-  return false;
-}
-
 // Helper: Main waypoint publishing loop
-void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
-                            const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
-                            CostmapBounds* costmap_bounds, CarPose* car_pose,
-                            const communication::DrivingState* driving_state) {
+void WaypointPublisherNode::waypointPublishingLoop(
+    actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction>& move_base_ac,
+    const std::vector<geometry_msgs::PoseStamped>& waypoints, const ros::Publisher& path_pub,
+    CostmapBounds* costmap_bounds, CarPose* car_pose, const communication::DrivingState* driving_state) {
   ros::Time nav_start_time;
   bool navigation_started = false;
   if (waypoints.empty()) {
@@ -405,7 +398,7 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   }
   publishFullPath(path_pub, waypoints);
   size_t current_waypoint_idx = 0;
-  ros::Rate publish_rate(g_publish_rate);  // Hz
+  ros::Rate publish_rate(publish_rate_);  // Hz
 
   // Wait for costmap bounds and car pose to be valid and car to be inside costmap
   while (ros::ok()) {
@@ -455,54 +448,37 @@ void waypointPublishingLoop(actionlib::SimpleActionClient<move_base_msgs::MoveBa
   }
 }
 
-communication::DrivingState driving_state;
+// Publishes the full route as a nav_msgs::Path
+void WaypointPublisherNode::publishFullPath(const ros::Publisher& path_pub,
+                                            const std::vector<geometry_msgs::PoseStamped>& waypoints) {
+  nav_msgs::Path full_path_msg;
+  full_path_msg.header.frame_id = frame_id_;
+  full_path_msg.header.stamp = ros::Time::now();
+  full_path_msg.poses = waypoints;
+  path_pub.publish(full_path_msg);
+  ROS_INFO_STREAM("Published full route as nav_msgs::Path with " << full_path_msg.poses.size()
+                                                                 << " poses (loop closed)");
+}
 
-// Add callback
-void drivingStateCallback(const communication::DrivingState::ConstPtr& msg) {
-  driving_state = *msg;
+// Publishes a MoveBaseActionGoal for the given waypoint
+void WaypointPublisherNode::publishMoveBaseGoal(const ros::Publisher& goal_pub,
+                                                const geometry_msgs::PoseStamped& waypoint, int seq) {
+  move_base_msgs::MoveBaseActionGoal goal_msg;
+  goal_msg.header.stamp = ros::Time::now();
+  goal_msg.header.frame_id = waypoint.header.frame_id;
+  goal_msg.goal_id.stamp = ros::Time::now();
+  goal_msg.goal_id.id = std::to_string(seq);
+  goal_msg.goal.target_pose = waypoint;
+  goal_pub.publish(goal_msg);
+  ROS_INFO_STREAM("Published MoveBase goal " << seq << ": x=" << waypoint.pose.position.x
+                                             << ", y=" << waypoint.pose.position.y
+                                             << ", yaw=" << tf::getYaw(waypoint.pose.orientation));
 }
 
 int main(int argc, char** argv) {
   ros::init(argc, argv, "waypoint_publisher");
   ros::NodeHandle nh;
-  ros::NodeHandle pnh("~");
-  // Load configurable parameters
-  pnh.param<std::string>("frame_id", g_frame_id, "world");
-  pnh.param<double>("move_factor", g_move_factor, 0.2);
-  pnh.param<double>("border_margin", g_border_margin, 1.0);
-  pnh.param<double>("goal_timeout", g_goal_timeout, 60.0);
-  pnh.param<double>("publish_rate", g_publish_rate, 1.0);
-
-  ROS_INFO("Starting waypoint_publisher node...");
-
-  const std::string kCarPoseTopic = "/Unity_ROS_message_Rx/OurCar/CoM/pose";
-  const std::string kPathTopic = "/waypoint_path";
-  const std::string kCostmapTopic = "/move_base/global_costmap/costmap";
-
-  // Action client for move_base
-  actionlib::SimpleActionClient<move_base_msgs::MoveBaseAction> move_base_ac("move_base", true);
-  ROS_INFO("Waiting for move_base action server...");
-  move_base_ac.waitForServer();
-  ROS_INFO("Connected to move_base action server.");
-
-  ros::Publisher path_pub = nh.advertise<nav_msgs::Path>(kPathTopic, 1, true);
-
-  CarPose car_pose;
-  ros::Subscriber car_pose_sub =
-      nh.subscribe<geometry_msgs::PoseStamped>(kCarPoseTopic, 1, boost::bind(carPoseCallback, _1, &car_pose));
-
-  CostmapBounds costmap_bounds;
-  ros::Subscriber costmap_sub =
-      nh.subscribe<nav_msgs::OccupancyGrid>(kCostmapTopic, 1, boost::bind(costmapCallback, _1, &costmap_bounds));
-
-  // Load all waypoints at startup
-  std::vector<geometry_msgs::PoseStamped> waypoints = loadWaypointsFromParam(nh);
-
-  // Add subscriber for driving state
-  ros::Subscriber driving_state_sub = nh.subscribe("/driving_state", 1, drivingStateCallback);
-
-  waypointPublishingLoop(move_base_ac, waypoints, path_pub, &costmap_bounds, &car_pose, &driving_state);
-
-  ROS_INFO("Waypoint_publisher node shutting down.");
+  WaypointPublisherNode node(nh);
+  node.run();
   return 0;
 }

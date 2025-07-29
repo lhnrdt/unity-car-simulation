@@ -8,7 +8,7 @@
 | **perception_pipeline** | Processes raw sensor data (camera, LiDAR) to detect obstacles, traffic lights, and lane markings. Publishes processed perception data. |
 | **state_machine**       | Central orchestrator that manages high-level driving states (e.g., Follow Path, Stop, Avoid Obstacle). Decides what the vehicle should do next based on perception and current state. |
 | **path_planner**        | Plans a global route from start to goal, considering static map data and high-level constraints. |
-| **trajectory_planner**  | Generates a collision-free, dynamically feasible local trajectory based on the global path and perception data. |
+| **planning**  | Generates a collision-free, dynamically feasible local trajectory based on the global path and perception data. |
 
 ---
 
@@ -26,8 +26,8 @@
 | `/traffic_light/state`         | `std_msgs/String`      | perception_pipeline   | state_machine                  | Traffic light color/state: "RED", "YELLOW", "GREEN", or "UNKNOWN". |
 | `/traffic_light/distance`      | `std_msgs/Float32`     | perception_pipeline   | state_machine, planners        | Distance to detected traffic light (meters). |
 | `/odometry`                    | `nav_msgs/Odometry`    | simulator / car       | state_machine, planners        | Vehicle position and velocity. |
-| `/global_path`                 | `nav_msgs/Path`        | path_planner          | trajectory_planner             | Global navigation route. |
-| `/trajectory`                  | `Trajectory`           | trajectory_planner    | car_controller                 | Executable local trajectory. |
+| `/global_path`                 | `nav_msgs/Path`        | path_planner          | planning             | Global navigation route. |
+| `/trajectory`                  | `Trajectory`           | planning    | car_controller                 | Executable local trajectory. |
 | `/current_state`              | `std_msgs/String` (or custom enum) | state_machine | debug GUI / logger | Exposes vehicle’s high-level driving state for debugging or monitoring. |
 
 ---
@@ -46,7 +46,7 @@
 
 | **Action Name**       | **Type**               | **Client**          | **Server**           | **Reason** |
 |:----------------------|:------------------------|:--------------------|:---------------------|:-----------|
-| `/follow_trajectory`  | `FollowTrajectory.action` | state_machine     | trajectory_planner   | Trajectory execution requires feedback and cancellation support. |
+| `/follow_trajectory`  | `FollowTrajectory.action` | state_machine     | planning   | Trajectory execution requires feedback and cancellation support. |
 
 ---
 

@@ -72,7 +72,7 @@
 
   <!-- Perception/Mapping/Planning/Control -->
   <depend>perception</depend>
-  <depend>trajectory_planner</depend>
+  <depend>planning</depend>
   <depend>control</depend>
   <depend>simulation</depend>
   <depend>octomap_server</depend>

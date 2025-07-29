@@ -12,7 +12,7 @@
       <include file="$(find perception)/launch/perception_all.launch" />
 
       <!-- Trajectory Planner Node -->
-      <include file="$(find trajectory_planner)/launch/planner.launch" />
+      <include file="$(find planning)/launch/planner.launch" />
       
       <!-- define the tf tree manually -->
        <node pkg="tf2_ros" type="static_transform_publisher"
