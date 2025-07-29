@@ -1,10 +1,10 @@
 #pragma once
+#include <string>                         
+#include <geometry_msgs/Point.h>          
 #include <geometry_msgs/PointStamped.h>
-#include <tf2_ros/buffer.h>
-#include <string>
-#include <geometry_msgs/Point.h>
 #include <geometry_msgs/PolygonStamped.h>
-#include <opencv2/core.hpp>
+#include <tf2_ros/buffer.h>
+#include <opencv2/core.hpp>   
 
 namespace perception {
 
@@ -15,7 +15,7 @@ struct ProjectionResult {
 
 class ImageToWorldProjector {
 public:
-    ImageToWorldProjector(); // No parameters needed
+    ImageToWorldProjector(); 
 
     // Projects a pixel and depth to a 3D point in the camera frame
     geometry_msgs::Point projectToCameraFrame(int u, int v, float depth) const;
@@ -30,10 +30,10 @@ public:
         tf2_ros::Buffer& tf_buffer) const;
 
 private:
-    static constexpr float fx_ = 240.0f;
-    static constexpr float fy_ = 240.0f;
-    static constexpr float cx_ = 320.0f;
-    static constexpr float cy_ = 240.0f;
+    static constexpr float kFx = 240.0f;
+    static constexpr float kFy = 240.0f;
+    static constexpr float kCx = 320.0f;
+    static constexpr float kCy = 240.0f;
 };
 
 } // namespace perception 

@@ -15,13 +15,13 @@
 
     <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
 
-    <node pkg="topic_tools" type="relay" name="relay_camera_info" args="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info /perception/carDetection/camera_info"/>
+    <node pkg="topic_tools" type="relay" name="relay_camera_info" args="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info /perception/car_detection/camera_info"/>
 
 
     <!-- Depth image to PointCloud2 -->
     <node pkg="nodelet" type="nodelet" name="depth_to_pcl" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
         <remap from="image_rect" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
-        <remap from="camera_info" to="/perception/carDetection/camera_info"/>
+        <remap from="camera_info" to="/perception/car_detection/camera_info"/>
         <!--/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info-->
         <remap from="points" to="/perception/pcl/points"/>
     </node>

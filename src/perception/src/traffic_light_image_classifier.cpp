@@ -1,15 +1,15 @@
-#include "perception/TrafficLightImageClassifier.h"
-#include <communication/TrafficLight.h>
+#include "perception/traffic_light_image_classifier.h"
 #include <cmath>
 #include <cstdint>
 #include <opencv2/opencv.hpp>
-#include "perception/Config.h"
+#include <communication/TrafficLight.h>
+#include "perception/config.h"
 
 namespace perception {
 namespace traffic_light {
 
 // Classify only the color state and its confidence
-int ImageClassifier::classify_state(const cv::Mat& image, const Config& cfg, float& confidence) {
+int ImageClassifier::classifyState(const cv::Mat& image, const Config& cfg, float& confidence) {
   if (image.empty())
     return communication::TrafficLight::UNKNOWN;
   cv::Mat hsv;
@@ -58,19 +58,19 @@ int ImageClassifier::classify_state(const cv::Mat& image, const Config& cfg, flo
   }
 }
 
-float ImageClassifier::compute_facing_confidence(const cv::Rect& roiRect, const cv::Mat& depth_img,
+float ImageClassifier::computeFacingConfidence(const cv::Rect& roi_rect, const cv::Mat& depth_img,
                                                  const Config& cfg_) {
   // require valid depth image and ROI
   if (depth_img.empty())
     return 0.0f;
-  if (roiRect.x < 0 || roiRect.y < 0 || roiRect.x + roiRect.width > depth_img.cols ||
-      roiRect.y + roiRect.height > depth_img.rows)
+  if (roi_rect.x < 0 || roi_rect.y < 0 || roi_rect.x + roi_rect.width > depth_img.cols ||
+      roi_rect.y + roi_rect.height > depth_img.rows)
     return 0.0f;
   // shrink ROI by 20% around its center
-  int new_w = static_cast<int>(roiRect.width * 0.2);
-  int new_h = static_cast<int>(roiRect.height * 0.2);
-  int offset_x = roiRect.x + (roiRect.width - new_w) / 2;
-  int offset_y = roiRect.y + (roiRect.height - new_h) / 2;
+  int new_w = static_cast<int>(roi_rect.width * 0.2);
+  int new_h = static_cast<int>(roi_rect.height * 0.2);
+  int offset_x = roi_rect.x + (roi_rect.width - new_w) / 2;
+  int offset_y = roi_rect.y + (roi_rect.height - new_h) / 2;
   cv::Rect shrinkRect(offset_x, offset_y, new_w, new_h);
   cv::Mat roi = depth_img(shrinkRect);
   double sum = 0.0, sum_sq = 0.0;
@@ -109,30 +109,30 @@ float ImageClassifier::compute_facing_confidence(const cv::Rect& roiRect, const 
   return conf;
 }
 
-TrafficLightState ImageClassifier::classify_image(const cv::Rect& roiRect, const cv::Mat& depth_img,
+TrafficLightState ImageClassifier::classifyImage(const cv::Rect& roi_rect, const cv::Mat& depth_img,
                                                   const cv::Mat& image, const Config& cfg) {
   // classify color state
   float state_confidence = 0.0f;
-  int st = classify_state(image, cfg, state_confidence);
-  float facing_conf = compute_facing_confidence(roiRect, depth_img, cfg);
-  float distance = compute_distance(roiRect, depth_img, cfg);
+  int st = classifyState(image, cfg, state_confidence);
+  float facing_conf = computeFacingConfidence(roi_rect, depth_img, cfg);
+  float distance = computeDistance(roi_rect, depth_img, cfg);
 
   TrafficLightState state;
   state.state = st;
   state.confidence = 0.99f * state_confidence + 0.01f * facing_conf;  // combine state and facing confidence
   state.position = geometry_msgs::Point();
   state.distance = distance;
-  // original compute_distance is unchanged
+  // original computeDistance is unchanged
   return state;
 }
 
-float ImageClassifier::compute_distance(const cv::Rect& roiRect, const cv::Mat& depth_img, const Config& cfg_) {
+float ImageClassifier::computeDistance(const cv::Rect& roi_rect, const cv::Mat& depth_img, const Config& cfg_) {
   // require valid depth map
   if (depth_img.empty())
     return -1.0f;
 
   // compute center pixel of ROI
-  cv::Point center(roiRect.x + roiRect.width / 2, roiRect.y + roiRect.height / 2);
+  cv::Point center(roi_rect.x + roi_rect.width / 2, roi_rect.y + roi_rect.height / 2);
   if (center.x < 0 || center.y < 0 || center.x >= depth_img.cols || center.y >= depth_img.rows)
     return -1.0f;
 

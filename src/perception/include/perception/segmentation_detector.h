@@ -1,17 +1,17 @@
 #pragma once
-#include <communication/TrafficLight.h>
-#include <communication/TrafficLights.h>
 #include <cv_bridge/cv_bridge.h>
+#include <sensor_msgs/Image.h>
+#include <opencv2/opencv.hpp>
+#include <vector>
 #include <image_transport/image_transport.h>
 #include <message_filters/subscriber.h>
 #include <message_filters/sync_policies/approximate_time.h>
 #include <message_filters/synchronizer.h>
 #include <ros/ros.h>
-#include <sensor_msgs/Image.h>
-#include <opencv2/opencv.hpp>
-#include <vector>
-#include "perception/Config.h"
-#include "perception/TrafficLightImageClassifier.h"
+#include <communication/TrafficLight.h>
+#include <communication/TrafficLights.h>
+#include "perception/config.h"
+#include "perception/traffic_light_image_classifier.h"
 
 namespace perception {
 namespace traffic_light {
@@ -21,21 +21,21 @@ class SegmentationDetector {
   SegmentationDetector(const Config& cfg, const ros::NodeHandle& nh);
 
  private:
-  void all_images_received_callback(const sensor_msgs::ImageConstPtr& semantic_msg,
+  void allImagesReceivedCallback(const sensor_msgs::ImageConstPtr& semantic_msg,
                                     const sensor_msgs::ImageConstPtr& rgb_msg,
                                     const sensor_msgs::ImageConstPtr& depth_msg);
 
   void process(cv::Mat& depth_img, cv::Mat& rgb_img, cv::Mat& semantic_img);
   // Process a single region: returns true and fills out_msg if detection succeeds
-  bool process_region(const cv::Rect& region, const cv::Mat& rgb_img, const cv::Mat& depth_img,
+  bool processRegion(const cv::Rect& region, const cv::Mat& rgb_img, const cv::Mat& depth_img,
                       const cv::Mat& semantic_img, const cv::Mat& annotated_img, communication::TrafficLight& out_msg);
 
-  void find_regions(const cv::Mat& semantic, std::vector<cv::Rect>& regions) const;
+  void findRegions(const cv::Mat& semantic, std::vector<cv::Rect>& regions) const;
 
-  communication::TrafficLight build_traffic_light_msg(const cv::Rect& roiRect, const TrafficLightState& state,
+  communication::TrafficLight buildTrafficLightMsg(const cv::Rect& roi_rect, const TrafficLightState& state,
                                                       const cv::Mat& depth_img) const;
-  bool expand_roi(cv::Rect& roiRect, const cv::Size& imgSize) const;
-  void draw_region(const cv::Rect& roiRect, const cv::Mat& annotated_img, const TrafficLightState& state) const;
+  bool expandROI(cv::Rect& roi_rect, const cv::Size& img_size) const;
+  void drawRegion(const cv::Rect& roi_rect, const cv::Mat& annotated_img, const TrafficLightState& state) const;
 
   Config cfg_;
   ros::NodeHandle nh_;

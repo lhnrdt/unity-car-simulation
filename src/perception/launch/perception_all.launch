@@ -6,8 +6,7 @@
   <node pkg="nodelet" type="nodelet" name="depth_to_pcl_original" args="load depth_image_proc/point_cloud_xyz nodelet_manager">
     <remap from="image_rect" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/image_raw"/>
     <remap from="camera_info" to="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info"/>
-    <!--/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info-->
-    <remap from="points" to="/perception/pcl/points_original"/>
+    <remap from="points" to="/perception/pcl/points"/>
   </node>
 
   <!-- PassThrough Filter as a Nodelet -->
@@ -23,20 +22,17 @@
     </rosparam>
   </node>
 
-  <!-- Unified traffic light detector node -->
-  <node pkg="perception" type="unified_traffic_light_detector" name="unified_traffic_light_detector" output="screen">
-    <param name="using_segmentation_image" value="false"/>
-    <param name="pixel_threshold" value="10"/>
-    <param name="area_change_threshold" value="0.5"/>
-  </node>
-
   <!-- Robot State Publisher (publishes TF from URDF) -->
     <param name="robot_description" command="$(find xacro)/xacro '$(find car_description)/car.urdf.xacro'" />
     <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher" output="screen"/>
 
   <!-- Car detection node -->
-
   <node pkg="perception" type="car_detection" name="car_detection" output="screen"></node>
+
+  <!-- Traffic light detection node -->
+  <node pkg="perception" type="traffic_light_detector_node" name="traffic_light_detector_node" output="screen">
+    <rosparam command="load" file="$(find perception)/config/traffic_light_detector.yml" />
+  </node>
 
   <!-- Octomap server node -->
 

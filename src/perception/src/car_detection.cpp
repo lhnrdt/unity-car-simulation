@@ -1,16 +1,12 @@
-// car_detection_node.cpp
-// This is the entrypoint for the modular car detection node.
-
 #include <ros/ros.h>
-#include "perception/Config.h"
-#include "perception/CarDetectorCore.h"
+#include "perception/config.h"
+#include "perception/car_detector_core.h"
 
 using namespace perception;
 
 int main(int argc, char** argv) {
   // Initialize ROS
   ros::init(argc, argv, "car_detection");
-  // Use the private namespace (~) so params are loaded under this node's namespace
   ros::NodeHandle node_handle("~");
 
   // Load parameters
@@ -18,13 +14,10 @@ int main(int argc, char** argv) {
 
   // Only instantiate car detector if semantic segmentation is available
   if (config.use_semantic) {
-    // Instantiate the modular car detector core
-    carDetection::CarDetectorCore detector(config, node_handle);
-    
-    // Enter the ROS event loop
+    car_detection::CarDetectorCore detector(config, node_handle);
     ros::spin();
   } else {
-    // Don't do car detection - just exit
+    ROS_INFO("Semantic segmentation disabled, car detection node will not run.");
   }
 
   return 0;
