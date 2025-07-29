@@ -1,7 +1,7 @@
 # Configurable parameters for waypoint_publisher_node node
 # Load with: rosparam load <path>/waypoint_publisher_node.yaml
 frame_id: "world" # Fixed TF frame for waypoints
-move_factor: 0.15 # Fraction to move toward next waypoint
-border_margin: 1.0 # Meters inside costmap border for projection
+move_factor: 0.15 # Fraction to move a waypoint toward next waypoint
+border_margin: 1.0 # Move a projected waypoint by this margin inside the border
 goal_timeout: 60.0 # Seconds to wait for move_base goal
 publish_rate: 1.0 # Hz for main loop and path publication

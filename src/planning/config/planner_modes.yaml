@@ -1,3 +1,4 @@
+# STRICT mode to be used for slow and precise navigation
 STRICT:
   move_base/TebLocalPlannerROS:
     free_goal_vel: false
@@ -5,6 +6,7 @@ STRICT:
     yaw_goal_tolerance: 0.1
     weight_acc_lim_x: 1.0
 
+# LOOSE mode to be used for fast and less precise navigation
 LOOSE:
   move_base/TebLocalPlannerROS:
     free_goal_vel: true

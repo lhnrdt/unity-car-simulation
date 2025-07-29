@@ -4,11 +4,15 @@ global_costmap:
   update_frequency: 10.0
   publish_frequency: 10.0
 
+  # Robot footprint to be consired for global planning/costmap
   footprint_padding: 0.0
-  robot_radius: .1
+  robot_radius: .1 # simple circle with radius in m
 
+  # Costmap Composition
   plugins:
+    # Static Layer: fixed_map from map_publisher_node
     - { name: static_layer, type: "costmap_2d::StaticLayer" }
+    # Inflation Layer: inflates obstacles to plan further away from them
     - { name: inflation_layer, type: "costmap_2d::InflationLayer" }
 
   static_layer:
