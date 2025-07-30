@@ -31,8 +31,8 @@ sudo apt install python3-catkin-tools
 
 #### Create workspace
 ```bash
-mkdir -p ~/catkin_ws/src
-cd ~/catkin_ws/src
+mkdir -p ~/autonomous_driving_group1_catkin_ws/src
+cd ~/autonomous_driving_group1_catkin_ws/src
 ```
 
 #### Clone this project...
@@ -47,7 +47,7 @@ git clone <https://gitlab.lrz.de/intro-to-ros-team-1/project-phase.git> autonomo
 
 #### Go to root of workspace
 ```bash
-cd ~/catkin_ws
+cd ~/autonomous_driving_group1_catkin_ws
 ```
 
 ### 4. Install dependencies
@@ -76,7 +76,7 @@ source devel/setup.bash
 
 #### (Optional) To auto-source every time you open a new terminal
 ```bash
-echo "source ~/catkin_ws/devel/setup.bash" >> ~/.bashrc
+echo "source ~/autonomous_driving_group1_catkin_ws/devel/setup.bash" >> ~/.bashrc
 ```
 
 ## 🚀 Run the Project
