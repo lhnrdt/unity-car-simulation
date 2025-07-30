@@ -68,7 +68,7 @@
         <rosparam file="$(find planning)/config/move_base.yaml" command="load"/>
         <rosparam file="$(find planning)/config/local_costmap.yaml" command="load" />
         <rosparam file="$(find planning)/config/global_costmap.yaml" command="load" />
-        <remap from="/move_base_simple/goal" to="/next_waypoint" />
+        <remap from="/move_base_simple/goal" to="/planning/next_waypoint" />
     </node>
     <node pkg="planning" type="planner_mode_handler_node" name="planner_mode_handler_node" output="screen"/>
 

@@ -129,7 +129,7 @@ class PIDControllerNode {
         controller_rate_(20.0),
         tf_listener_() {
     // Action server for start/stop
-    action_server_.reset(new ActionServerType(nh_, "controller_action", false));
+    action_server_.reset(new ActionServerType(nh_, "/control/controller_action", false));
     action_server_->registerGoalCallback([this]() { this->actionCallback(); });
     action_server_->start();
     // Parameters

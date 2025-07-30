@@ -6,7 +6,7 @@ The control package provides an action interface to start and stop the controlle
 
 example:
 ```bash
-rostopic pub -1 /controller_action/goal communication/StartStopActionGoal '{goal: {start: true, enable_logging: false}}'
+rostopic pub -1 /control/controller_action/goal communication/StartStopActionGoal '{goal: {start: true, enable_logging: false}}'
 ```
 - The action can be stopped by publishing a goal with `start: false`.
 - Debugging information can be enabled by setting `enable_logging: true`.

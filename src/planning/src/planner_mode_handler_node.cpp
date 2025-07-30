@@ -11,8 +11,8 @@
 
 // Constructor: initialize service and publisher
 PlannerModeHandler::PlannerModeHandler(ros::NodeHandle& nh) : nh_(nh) {
-  mode_service_ = nh_.advertiseService("/planner/set_mode", &PlannerModeHandler::setModeCallback, this);
-  mode_pub_ = nh_.advertise<std_msgs::String>("/planner/current_mode", 1, true);
+  mode_service_ = nh_.advertiseService("/planning/set_mode", &PlannerModeHandler::setModeCallback, this);
+  mode_pub_ = nh_.advertise<std_msgs::String>("/planning/current_mode", 1, true);
   current_mode_ = "strict";
   loadParamsFromConfig();
   publishMode();

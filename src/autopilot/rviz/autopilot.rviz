@@ -516,7 +516,7 @@ Visualization Manager:
       X std deviation: 0.5
       Y std deviation: 0.5
     - Class: rviz/SetGoal
-      Topic: /next_waypoint
+      Topic: /planning/next_waypoint
     - Class: rviz/PublishPoint
       Single click: true
       Topic: /clicked_point

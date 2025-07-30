@@ -10,5 +10,5 @@ origin_x: -150.0
 origin_y: -75.0
 origin_z: 0.0
 
-publish_topic: /fixed_map
+publish_topic: /mapping/fixed_global_map
 subscribe_topic: /projected_map

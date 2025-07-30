@@ -39,24 +39,24 @@ StateMachine::StateMachine(ros::NodeHandle& nh) : nh_(nh), controller_running_(f
   green_detection_count_ = 0;
 
   // Initialize publishers
-  driving_state_pub_ = nh_.advertise<communication::DrivingState>("/driving_state", 1);
+  driving_state_pub_ = nh_.advertise<communication::DrivingState>("/state_machine/driving_state", 1);
   cmd_vel_pub_ = nh_.advertise<geometry_msgs::Twist>("/cmd_vel", 1, true);
 
   // Initialize subscribers
   traffic_light_state_sub_ =
       nh_.subscribe("/perception/traffic_lights", 1, &StateMachine::trafficLightStateCallback, this);
   odometry_sub_ = nh_.subscribe("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1, &StateMachine::odometryCallback, this);
-  waypoint_path_sub_ = nh_.subscribe("/waypoint_path", 1, &StateMachine::waypointPathCallback, this);  // New subscriber
+  waypoint_path_sub_ = nh_.subscribe("/planning/waypoint_path", 1, &StateMachine::waypointPathCallback, this);  // New subscriber
 
   // Initialize action client for controller
   controller_action_client_.reset(
-      new actionlib::SimpleActionClient<communication::StartStopAction>("/controller_action", true));
+      new actionlib::SimpleActionClient<communication::StartStopAction>("/control/controller_action", true));
   ROS_INFO("Waiting for controller action server...");
   controller_action_client_->waitForServer();
   ROS_INFO("Connected to controller action server.");
 
   // Initialize planner mode service client
-  planner_mode_client_ = nh_.serviceClient<communication::SetPlannerMode>("/planner/set_mode");
+  planner_mode_client_ = nh_.serviceClient<communication::SetPlannerMode>("/planning/set_mode");
 
   //Sleep to allow subscribers to connect
   ros::Duration(1.0).sleep();
@@ -312,7 +312,7 @@ void StateMachine::transitionToState(DrivingState new_state) {
 /**
  * @brief Publish the current state of the state machine.
  * @param state The current driving state to publish.
- * This function publishes the current driving state as a message to the /driving_state topic.
+ * This function publishes the current driving state as a message to the /state_machine/driving_state topic.
  */
 void StateMachine::publishState(DrivingState state) {
   communication::DrivingState driving_state_msg;

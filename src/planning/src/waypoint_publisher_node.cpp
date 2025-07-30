@@ -38,13 +38,13 @@ WaypointPublisherNode::WaypointPublisherNode(const ros::NodeHandle& nh)
   ROS_DEBUG("Connected to move_base action server.");
 
   // Publisher for full path
-  path_pub_ = nh_.advertise<nav_msgs::Path>("/waypoint_path", 1, true);
+  path_pub_ = nh_.advertise<nav_msgs::Path>("/planning/waypoint_path", 1, true);
   // Subscribers: topic, queue size, callback
   car_pose_sub_ = nh_.subscribe<geometry_msgs::PoseStamped>("/Unity_ROS_message_Rx/OurCar/CoM/pose", 1,
                                                             &WaypointPublisherNode::carPoseCallback, this);
   costmap_sub_ = nh_.subscribe<nav_msgs::OccupancyGrid>("/move_base/global_costmap/costmap", 1,
                                                         &WaypointPublisherNode::costmapCallback, this);
-  driving_state_sub_ = nh_.subscribe<communication::DrivingState>("/driving_state", 1,
+  driving_state_sub_ = nh_.subscribe<communication::DrivingState>("/state_machine/driving_state", 1,
                                                                   &WaypointPublisherNode::drivingStateCallback, this);
 
   // Load waypoints from server

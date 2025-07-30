@@ -22,7 +22,7 @@ MapPublisherNode::MapPublisherNode(ros::NodeHandle& nh, ros::NodeHandle& pnh) {
 
   // Topics
   std::string pub_topic, sub_topic;
-  pnh.param("publish_topic", pub_topic, std::string("/fixed_map"));
+  pnh.param("publish_topic", pub_topic, std::string("/mapping/fixed_global_map"));
   pnh.param("subscribe_topic", sub_topic, std::string("/projected_map"));
 
   // Setup publisher and subscriber

@@ -16,7 +16,7 @@ global_costmap:
     - { name: inflation_layer, type: "costmap_2d::InflationLayer" }
 
   static_layer:
-    map_topic: /fixed_map
+    map_topic: /mapping/fixed_global_map
 
   inflation_layer:
     cost_scaling_factor: 1.0

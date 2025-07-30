@@ -40,13 +40,13 @@ The state machine follows this priority order for state transitions:
 |-------|------|-------------|
 | `/perception/traffic_lights` | `communication/TrafficLights` | Detected Traffic Lights with confidence, state (Green, Red) and distance |
 | `/odometry` | `nav_msgs/Odometry` | Vehicle position and velocity |
-| `/waypoint_path` | `nav_msgs/Path` | Global path/waypoints from planner |
+| `/planning/waypoint_path` | `nav_msgs/Path` | Global path/waypoints from planner |
 
 ### Published Topics
 
 | Topic | Type | Description |
 |-------|------|-------------|
-| `/driving_state` | `communication/DrivingState` | Current driving state |
+| `/state_machine/driving_state` | `communication/DrivingState` | Current driving state |
 | `/cmd_vel` | `geometry_msgs/Twist` | For direct interaction with controller |
 
 ## Services
@@ -55,7 +55,7 @@ The state machine follows this priority order for state transitions:
 
 | Service | Type | Description |
 |---------|------|-------------|
-| `/planner/set_mode` | `communication/SetPlannerMode` | Sets the state of the planner to set strictness for following set goals -> has to be strict when trying to stop at red light |
+| `/planning/set_mode` | `communication/SetPlannerMode` | Sets the state of the planner to set strictness for following set goals -> has to be strict when trying to stop at red light |
 
 ## Actions
 
@@ -63,7 +63,7 @@ The state machine follows this priority order for state transitions:
 
 | Action | Type | Description |
 |--------|------|-------------|
-| `/controller_action` | `communication/StartStopAction` | Action to start and stop the controller |
+| `/control/controller_action` | `communication/StartStopAction` | Action to start and stop the controller |
 
 ## Parameters
 
