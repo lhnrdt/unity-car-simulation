@@ -9,7 +9,7 @@ This project was developed as part of the TUM course **Introduction to ROS**. It
 - Ubuntu **20.04** (fresh installation recommended)
 - ROS **Noetic** (installation instructions listed below)
 - `catkin_tools` (for `catkin build`)
-- Git
+- Git (sudo apt install git)
 - Additional ROS packages and system dependencies (installation instruction listed below)
 
 
@@ -18,7 +18,7 @@ This project was developed as part of the TUM course **Introduction to ROS**. It
 
 ### 1. Install ROS Noetic
 
-Follow the [official ROS Noetic installation guide](https://wiki.ros.org/noetic/Installation/Ubuntu) all the way until step 1.6.1. In step 1.4 install "ros-noetic-desktop-full". Don't forget to source the ROS setup file (Step 1.5) after installation.
+Follow the [official ROS Noetic installation guide](https://wiki.ros.org/noetic/Installation/Ubuntu) all the way until, including 1.6.1. In step 1.4 install "ros-noetic-desktop-full". Don't forget to source the ROS setup file (Step 1.5) after installation.
 
 ### 2. Install catkin tools
 
@@ -40,7 +40,7 @@ git clone https://gitlab.lrz.de/intro-to-ros-team-1/project-phase.git
 
 #### Go to root of workspace
 ```bash
-cd ~/project-phase
+cd project-phase
 ```
 
 ### 4. Install dependencies
