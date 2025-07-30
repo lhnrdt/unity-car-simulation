@@ -153,12 +153,10 @@ class PIDControllerNode {
   }
 
   void cmdVelCallback(const geometry_msgs::Twist::ConstPtr& msg) {
-    // TODO: Store desired velocity/steering for control
     last_cmd_vel_ = *msg;
   }
 
   void poseCallback(const geometry_msgs::PoseStamped::ConstPtr& msg) {
-    // TODO: Store current pose
     last_pose_ = *msg;
   }
 
