@@ -18,8 +18,7 @@ This project was developed as part of the TUM course **Introduction to ROS**. It
 
 ### 1. Install ROS Noetic
 
-Follow the [official ROS Noetic installation guide](https://wiki.ros.org/noetic/Installation/Ubuntu). In step 1.4 install "ros-noetic-desktop-full".
-
+Follow the [official ROS Noetic installation guide](https://wiki.ros.org/noetic/Installation/Ubuntu) all the way until step 1.6.1. In step 1.4 install "ros-noetic-desktop-full". Don't forget to source the ROS setup file (Step 1.5) after installation.
 
 ### 2. Install catkin tools
 
@@ -27,27 +26,21 @@ Follow the [official ROS Noetic installation guide](https://wiki.ros.org/noetic/
 sudo apt install python3-catkin-tools
 ```
 
-### 3. Create and clone the workspace
-
-#### Create workspace
-```bash
-mkdir -p ~/autonomous_driving_group1_catkin_ws/src
-cd ~/autonomous_driving_group1_catkin_ws/src
-```
+### 3. Clone the workspace
 
 #### Clone this project...
 ```bash
 ... via ssh
-git clone <git@gitlab.lrz.de:intro-to-ros-team-1/project-phase.git> autonomous_driving-group1
+git clone git@gitlab.lrz.de:intro-to-ros-team-1/project-phase.git
 
 ... via https
-git clone <https://gitlab.lrz.de/intro-to-ros-team-1/project-phase.git> autonomous_driving-group1
+git clone https://gitlab.lrz.de/intro-to-ros-team-1/project-phase.git
 ```
 
 
 #### Go to root of workspace
 ```bash
-cd ~/autonomous_driving_group1_catkin_ws
+cd ~/project-phase
 ```
 
 ### 4. Install dependencies
@@ -57,9 +50,7 @@ rosdep install --from-paths src --ignore-src -r -y
 ```
 #### Manually install dependecies
 ```bash
-TODO: find out packages
-sudo apt install ros-noetic-<missing-package>
-sudo apt install lib<missing-library>-dev
+sudo apt install ros-noetic-<missing-package> 
 ```
 
 ### 5. Build the workspace
@@ -76,21 +67,21 @@ source devel/setup.bash
 
 #### (Optional) To auto-source every time you open a new terminal
 ```bash
-echo "source ~/autonomous_driving_group1_catkin_ws/devel/setup.bash" >> ~/.bashrc
+echo "source ~/project-phase/devel/setup.bash" >> ~/.bashrc
 ```
 
-## 🚀 Run the Project
+## 🚀 Run the Project Launch File
 
 ```bash
-roslaunch autopilot follow_waypoints.launch
+roslaunch autopilot autopilot.launch
 ```
 
-## 👥 Authors and Responsibilities
+## 👥 Authors
 
-| Name              | TUM Email             | Responsibilities                              | 
-|-------------------|------------------------|------------------------------------------------|
-| Johannes Lehnerdt     | /   | ROS node architecture, `waypoint_follower`     |
-| Jonas Werner       | /    | Launch files, testing, integration             |
-| Venkata Kotte     | /   | CMake and package setup, dependency management |
-| Vincent Weiskopf      | /    | Git repo setup, documentation (`README.md`)    |
-| Arigon Demaj      | arigon.demaj@tum.de    | communication and state_machine packages    |
+| Name              | TUM Email           |
+| ----------------- | ------------------- |
+| Johannes Lehnerdt | j.lehnerdt@tum.de   |
+| Jonas Werner      | jonas.werner@tum.de |
+| Venkata Kotte     | go56xur@mytum.de    |
+| Vincent Weiskopf  | go72vac@mytum.de    |
+| Arigon Demaj      | arigon.demaj@tum.de |
