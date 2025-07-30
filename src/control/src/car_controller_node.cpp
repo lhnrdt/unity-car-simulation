@@ -14,7 +14,6 @@
 
 #include <geometry_msgs/TransformStamped.h>
 #include <simulation/VehicleControl.h>
-#include <std_msgs/Bool.h>
 #include <std_msgs/Float32MultiArray.h>
 #include <tf/transform_listener.h>
 #include <cstdlib>
@@ -313,7 +312,7 @@ class PIDControllerNode {
 };
 
 int main(int argc, char** argv) {
-  ros::init(argc, argv, "PIDcontrol");
+  ros::init(argc, argv, "car_controller_node");
   ros::NodeHandle nh;
   ros::NodeHandle pnh("~");
   PIDControllerNode node(nh, pnh);
