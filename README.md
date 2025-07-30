@@ -4,7 +4,7 @@ This project was developed as part of the TUM course **Introduction to ROS**. It
 
 
 
-## 🧰 Prerequisites
+## Prerequisites
 
 - Ubuntu **20.04** (fresh installation recommended)
 - ROS **Noetic** (installation instructions listed below)
