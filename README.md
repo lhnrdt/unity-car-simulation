@@ -50,7 +50,7 @@ rosdep install --from-paths src --ignore-src -r -y
 ```
 #### Manually install dependecies
 ```bash
-sudo apt install ros-noetic-teb-local-planner ros-noetic-pointcloud-to-laserscan
+sudo apt install ros-noetic-teb-local-planner ros-noetic-pointcloud-to-laserscan ros-noetic-octomap
 ```
 
 ### 5. Build the workspace
