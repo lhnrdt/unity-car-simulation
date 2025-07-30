@@ -48,7 +48,7 @@ cd project-phase
 ```bash
 sudo apt install ros-noetic-teb-local-planner ros-noetic-pointcloud-to-laserscan ros-noetic-octomap ros-noetic-navigation ros-noetic-octomap-msgs ros-noetic-octomap-server ros-noetic-octomap-rviz-plugins
 ```
-#### Use rosdep to install dependencies
+#### Use rosdep to install dependencies (ignore if it complains about missing packages)
 ```bash
 rosdep install --from-paths src --ignore-src -r -y
 ```
