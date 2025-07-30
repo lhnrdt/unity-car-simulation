@@ -44,14 +44,15 @@ cd project-phase
 ```
 
 ### 4. Install dependencies
-#### Use rosdep to install dependencies
-```bash
-rosdep install --from-paths src --ignore-src -r -y
-```
 #### Manually install dependecies
 ```bash
 sudo apt install ros-noetic-teb-local-planner ros-noetic-pointcloud-to-laserscan ros-noetic-octomap ros-noetic-navigation ros-noetic-octomap-msgs ros-noetic-octomap-server ros-noetic-octomap-rviz-plugins
 ```
+#### Use rosdep to install dependencies
+```bash
+rosdep install --from-paths src --ignore-src -r -y
+```
+
 
 ### 5. Build the workspace
 
