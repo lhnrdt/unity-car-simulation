@@ -51,7 +51,6 @@ include_directories(
 add_library(${PROJECT_NAME}_core
   src/segmentation_detector.cpp
   src/traffic_light_image_classifier.cpp
-  src/camera_info_manager.cpp
   src/car_detector_core.cpp
   src/image_to_world_projector.cpp
 )
