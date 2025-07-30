@@ -108,7 +108,7 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
         red_detection_count_ >= traffic_light_detection_count_threshold) {
       green_detection_count_ = 0;
       red_detection_count_ = 0;
-      UpdateLastDetectedTrafficLight(best_light);
+      updateLastDetectedTrafficLight(best_light);
     }
   } else {
     green_detection_count_ = 0;
@@ -123,7 +123,7 @@ void StateMachine::trafficLightStateCallback(const communication::TrafficLights:
  * @param best_light The best detected traffic light to update the state with.
  * This function updates the latest traffic light state and resets the last message time.
  */
-void StateMachine::UpdateLastDetectedTrafficLight(const communication::TrafficLight* best_light) {
+void StateMachine::updateLastDetectedTrafficLight(const communication::TrafficLight* best_light) {
   ROS_INFO_THROTTLE(2.0, "Detected traffic light with state: %d", best_light->state);
   last_traffic_light_msg_time_ = ros::Time::now();
   latest_traffic_light_state_ = boost::make_shared<communication::TrafficLight>(*best_light);

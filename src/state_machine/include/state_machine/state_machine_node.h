@@ -89,7 +89,7 @@ class StateMachine {
 
   // State machine logic functions
   void updateState();
-  void UpdateLastDetectedTrafficLight(const communication::TrafficLight* best_light);
+  void updateLastDetectedTrafficLight(const communication::TrafficLight* best_light);
   void startController();
   void sendStopAtRedLightGoal();
   void forceStopCar();

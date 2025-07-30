@@ -10,7 +10,6 @@
     <param name="robot_description" command="$(find xacro)/xacro '$(find car_description)/car.urdf.xacro'" />
     <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher" output="screen"/>
 
-    <node pkg="perception" type="depth_zero_to_255.py" name="depth_zero_to_255" output="screen"/>
     <!-- Nodelets and PointCloud Processing -->
     <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
     <node pkg="topic_tools" type="relay" name="relay_camera_info" args="/Unity_ROS_message_Rx/OurCar/Sensors/DepthCamera/camera_info /perception/car_detection/camera_info"/>

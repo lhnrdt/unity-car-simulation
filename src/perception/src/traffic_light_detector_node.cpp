@@ -2,7 +2,6 @@
 
 #include <ros/ros.h>
 #include "perception/config.h"
-#include "perception/depth_image_detector.h"
 #include "perception/segmentation_detector.h"
 
 using namespace perception::traffic_light;
@@ -18,15 +17,8 @@ int main(int argc, char** argv) {
   // Load parameters
   Config config = Config::fromRos(private_nh);
 
-  // TODO: make this selction work
-
-  // Instantiate the correct detector based on the 'use_semantic' flag
 
   SegmentationDetector detector(config, public_nh);
-
-  // CameraInfoManager camera_info_manager;
-  // camera_info_manager.subscribe(config, public_nh);
-  // DepthImageDetector detector(config, private_nh, camera_info_manager);
 
   // Enter the ROS event loop
   ros::spin();

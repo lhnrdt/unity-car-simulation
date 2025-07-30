@@ -39,10 +39,6 @@ catkin_package(
     OpenCV 
 )
 
-# Install Python scripts
-catkin_install_python(PROGRAMS src/depth_zero_to_255.py
-  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
-)
 
 include_directories(
   include
@@ -54,9 +50,7 @@ include_directories(
 # Perception core library (shared by multiple nodes)
 add_library(${PROJECT_NAME}_core
   src/segmentation_detector.cpp
-  src/depth_image_detector.cpp
   src/traffic_light_image_classifier.cpp
-  src/camera_info_manager.cpp
   src/car_detector_core.cpp
   src/image_to_world_projector.cpp
 )
