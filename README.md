@@ -1,6 +1,6 @@
 # Intro2ROS: Autonomous Driving Project – Group 1
 
-This project was developed as part of the TUM course **Introduction to ROS**. It implements an autonomous driving system for an ego vehicle that follows a predefined path in a Unity simulation. It is implemented using ROS1 (Noetic) and C++.
+This project was developed as part of the TUM course **Introduction to ROS**. It implements an autonomous driving system for an ego vehicle that follows a predefined path in a Unity simulation. It is implemented using ROS1 (Noetic) and C++. For more information check the included [Documentation](./Documentation.pdf).
 
 
 
